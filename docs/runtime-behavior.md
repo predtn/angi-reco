@@ -36,8 +36,11 @@ Every recommendation uses the one row of `algorithm_configs` with `is_active = t
 | 2 | same as 1, γ = 0.1 (UCB, Design §3.4) | added inactive (migration 0003) |
 | 3 | same as 1, plus `conversation_m_min = 5`: a conversation request with a vector uses max(m, 5) in Δ ([conversation preferences](Conversation_Preferences_Ver1.0.md)) | added inactive (migration 0005); switch to it to turn the floor on |
 | 4 | same as 3, γ = 0.1: the conversation floor and UCB together | added inactive (migration 0006) |
+| 5 | same as 4 with β_u = 0.1, β_s = 20, k = 1, k′ = 3, γ = 0.05: a like moves the liked dish up at once (Design §3.5) | added inactive (migration 0007); active on the development database since 2026-11-29 |
 
 A version without `conversation_m_min` behaves as 0 (no floor), so switching to version 2 drops the floor; version 4 has both the floor and UCB.
+
+Why version 5: with β_s = 0.03 and k = 5 one like gives Implicit ≈ 0.515, below the Explicit of most candidates (MinMax cosine, mostly 0.85–1.0), so `(1 − α)·Explicit + α·Implicit` pulled the liked dish down. On the live state of 2026-11-29 (60 users, 3 dishes each), 41% of likes lowered the liked dish's rank with version 4 and none with version 5. In the evaluation simulation (10 seeds × 300 users, paired with version 4) NDCG@10 is +0.004 ± 0.005, NDCG@10 of surveyed users +0.022 ± 0.003, coverage +0.003 ± 0.015 and novelty −0.025 ± 0.007. `tests/test_like_responsive_config.py` keeps the property. What coefficients cannot fix stays open (Design §7): a first dislike still gives a negative user vector, and a dish without votes still has Wilson = 0.
 
 UCB only changes the ranking once the app reports impressions (IMP-01 → RECO-06): until then N_total = 0 and every Exploration score is 0. Switch versions in one transaction, the old one off first (the unique index on `is_active` is checked row by row):
 
@@ -49,3 +52,12 @@ COMMIT;
 ```
 
 The backend caches a ranked DISH-01 list for 30 minutes, so lists ranked with the previous version can still be paged for that long.
+
+`user_dish_scores` stores Implicit as computed when each feedback arrived (r = Σ β_s·w), so a switch between versions with a different β_s (any switch to or from version 5) must rebuild it from `interaction_events`. `scripts/recompute_implicit.py` switches and rebuilds in one transaction, holding the user row locks that RECO-04 takes; run it while the backend's outbox worker is quiet:
+
+```bash
+python -m scripts.recompute_implicit --activate 5 --dry-run   # prints the number of rows
+python -m scripts.recompute_implicit --activate 5
+```
+
+User vectors are not rebuilt: they keep what earlier versions learned, and new feedback moves them with the new β_u.
