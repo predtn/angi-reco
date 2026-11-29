@@ -32,3 +32,11 @@ No schema change and no backend change: the backend already sends `vector_source
 
 Adds `algorithm_configs` version 4 (version 3 with `gamma = 0.1`) inactive. Version 2 has UCB but
 no floor; version 4 keeps both. Switching is the same separate step as for version 3.
+
+## Like-responsive coefficients (migration 0007)
+
+Adds `algorithm_configs` version 5 (version 4 with `beta_u = 0.1`, `beta_s = 20`, `k = 1`,
+`k_prime = 3`, `gamma = 0.05`) inactive. No schema change. Switch with
+`scripts/recompute_implicit.py --activate 5`, which also rebuilds the stored Implicit scores with
+the new β_s ([runtime behavior](runtime-behavior.md#algorithm-configuration)). After a downgrade,
+run the script again so the scores use β_s = 0.03.
