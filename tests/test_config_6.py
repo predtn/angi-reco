@@ -296,7 +296,7 @@ def test_rebuild_replays_user_vectors_with_the_active_rules(db: Connection) -> N
     assert _vec(db, USER_NEW) == pytest.approx([-0.1 * value for value in SPICY], abs=1e-6)
 
 
-NEW_DISH, DISLIKED_DISH = 1_900_921, 1_900_922
+NEW_DISH, DISLIKED_DISH, LIKED_DISH = 1_900_921, 1_900_922, 1_900_923
 
 
 def _set_active(engine: Engine, version: int) -> None:
@@ -313,8 +313,10 @@ def _set_active(engine: Engine, version: int) -> None:
 
 @pytest.fixture
 def client(migrated_engine: Engine, api_key: str) -> Iterator[TestClient]:
-    """A dish without votes and one with 3 dislikes, both without a vector. Version 6 is active
-    during the test; the version that was active before comes back afterwards."""
+    """A dish without votes and one with 3 dislikes, both without a vector, and a dish with 9 likes
+    that is not a candidate: it keeps p₀ above 0 in an empty database (with only dislikes, p₀ = 0
+    and every virtual vote is a dislike). Version 6 is active during the test; the version that
+    was active before comes back afterwards."""
     with migrated_engine.connect() as connection:
         active = connection.execute(
             text("SELECT config_version FROM recommendation.algorithm_configs WHERE is_active")
@@ -324,8 +326,8 @@ def client(migrated_engine: Engine, api_key: str) -> Iterator[TestClient]:
         with migrated_engine.begin() as connection:
             for table in ("dish_stats", "dish_vectors"):
                 connection.execute(
-                    text(f"DELETE FROM recommendation.{table} WHERE dish_id IN (:a, :b)"),
-                    {"a": NEW_DISH, "b": DISLIKED_DISH},
+                    text(f"DELETE FROM recommendation.{table} WHERE dish_id IN (:a, :b, :c)"),
+                    {"a": NEW_DISH, "b": DISLIKED_DISH, "c": LIKED_DISH},
                 )
 
     cleanup()
@@ -333,13 +335,16 @@ def client(migrated_engine: Engine, api_key: str) -> Iterator[TestClient]:
         connection.execute(
             text(
                 "INSERT INTO recommendation.dish_vectors (dish_id, source_hash, status) VALUES"
-                " (:a, :h, 'pending'), (:b, :h, 'pending')"
+                " (:a, :h, 'pending'), (:b, :h, 'pending'), (:c, :h, 'pending')"
             ),
-            {"a": NEW_DISH, "b": DISLIKED_DISH, "h": "0" * 64},
+            {"a": NEW_DISH, "b": DISLIKED_DISH, "c": LIKED_DISH, "h": "0" * 64},
         )
         connection.execute(
-            text("INSERT INTO recommendation.dish_stats (dish_id, dislike_count) VALUES (:b, 3)"),
-            {"b": DISLIKED_DISH},
+            text(
+                "INSERT INTO recommendation.dish_stats (dish_id, like_count, dislike_count)"
+                " VALUES (:b, 0, 3), (:c, 9, 0)"
+            ),
+            {"b": DISLIKED_DISH, "c": LIKED_DISH},
         )
     _set_active(migrated_engine, 6)
     try:
