@@ -1,0 +1,1602 @@
+[
+  {
+    "dish_id": 7,
+    "name": "Bạc sỉu",
+    "description": "Phần lớn là sữa, chỉ thêm một ít cà phê nên vị nhẹ và béo rõ. Ngọt dịu, đắng rất nhẹ, uống mượt và dễ chịu hơn các loại café đậm.",
+    "production_vector": [
+      0.75,
+      0.0,
+      0.0,
+      0.25,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.75,
+      0.0,
+      0.5,
+      0.5
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 29,
+    "name": "Combo Gà Đốt 1",
+    "description": "Một phần gà rán giòn, ăn kèm khoai và nước ngọt. Giá rẻ nhất, hợp để ăn nhanh một mình.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.75,
+      0.0,
+      0.5,
+      0.0,
+      0.0,
+      0.0,
+      0.75,
+      0.0,
+      0.5,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 31,
+    "name": "Combo Gà Đốt 3",
+    "description": "Có nhiều miếng gà hơn, phù hợp khi ăn no hơn.",
+    "production_vector": [
+      0.25,
+      0.0,
+      0.5,
+      0.0,
+      0.75,
+      0.0,
+      0.0,
+      0.0,
+      0.5,
+      0.25,
+      0.5,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 36,
+    "name": "Trà Đào Cam Sả",
+    "description": "Trà đào ngọt thơm, hòa cùng cam tươi chua dịu và sả thơm the mát. Vị ngọt đào nổi bật, cam làm món tươi và sảng khoái, sả để lại hậu vị mát nhẹ. Uống lạnh rất giải nhiệt, ít béo và không đắng.",
+    "production_vector": [
+      0.75,
+      0.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.75,
+      0.0,
+      0.0,
+      0.75,
+      0.25,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 38,
+    "name": "Sinh Tố Bơ",
+    "description": "Bơ xay mịn, béo đậm và mềm như kem, vị bơ thơm bùi, ngọt vừa. Có độ đặc sánh rõ, uống no bụng hơn các loại nước trái cây khác. Hợp với người thích món béo, mát và ngọt dịu.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.75,
+      0.0,
+      1.0,
+      0.5,
+      0.75,
+      0.5
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 50,
+    "name": "Măng Xào Tỏi",
+    "description": "Măng giòn, xào với nhiều tỏi thơm, vị mặn vừa và hơi ngọt. Hậu vị thơm tỏi, nhẹ bụng và dễ ăn cùng cơm.",
+    "production_vector": [
+      0.25,
+      0.0,
+      0.5,
+      0.25,
+      0.25,
+      0.0,
+      0.0,
+      0.0,
+      0.25,
+      0.5,
+      0.25,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 52,
+    "name": "Mì Xào Thập Cẩm",
+    "description": "Mì dai, xào cùng nhiều loại thịt, hải sản và rau củ. Vị mặn đậm, thơm mùi dầu hành và tỏi, nhiều kết cấu, ăn no và đậm đà.",
+    "production_vector": [
+      0.25,
+      0.0,
+      0.75,
+      0.0,
+      0.75,
+      0.0,
+      0.0,
+      0.0,
+      0.5,
+      0.25,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 77,
+    "name": "Ngao Hấp Sả",
+    "description": "Ngao hấp với sả, vị ngọt tự nhiên của hải sản kết hợp với thơm sả. Nước hấp mặn ngọt và thanh, thịt ngao chắc, ngọt và không tanh.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.5,
+      0.0,
+      0.75,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.25,
+      0.25,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 86,
+    "name": "Croissant Trứng Muối",
+    "description": "Bánh croissant bơ, bên trong có nhân trứng muối béo mặn. Vỏ giòn, ruột xốp, vị bơ thơm và béo đậm, có chút mặn từ trứng muối.",
+    "production_vector": [
+      0.25,
+      0.0,
+      0.5,
+      0.0,
+      0.5,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 100,
+    "name": "Chanh Tuyết",
+    "description": "Chanh tươi vắt cùng đường và đá bào, thường xay mịn nên có độ sánh nhẹ và mịn. Vị chua là chính, ngọt vừa, thoang thoảng hương vỏ chanh. Uống rất mát, sảng khoái và giải nhiệt nhanh.",
+    "production_vector": [
+      0.5,
+      0.75,
+      0.0,
+      0.25,
+      0.0,
+      0.0,
+      1.0,
+      0.25,
+      0.0,
+      0.75,
+      0.25,
+      0.5
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 113,
+    "name": "Hồng Trà Sữa Vani",
+    "description": "Hồng trà với sữa và vani, vị ngọt thơm dịu, béo mịn. Hồng trà giữ vị đậm, vani làm món thơm và dễ uống. Hợp với người thích vị ngọt nhẹ, mềm và dễ chịu.",
+    "production_vector": [
+      0.75,
+      0.0,
+      0.0,
+      0.25,
+      0.0,
+      0.0,
+      0.0,
+      0.25,
+      0.5,
+      0.0,
+      0.5,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 114,
+    "name": "Dâu Chuối Đá Xay",
+    "description": "Dâu tây và chuối xay với đá, mát, sánh và có độ mịn. Vị dâu chua ngọt, chuối bùi và ngọt, uống mát và no nhẹ.",
+    "production_vector": [
+      0.75,
+      0.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.5,
+      0.25,
+      0.5
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 118,
+    "name": "Phở Bò Tái Chín",
+    "description": "Phở có cả thịt tái và thịt chín. Thịt tái mềm ngọt, thịt chín hơi dai và đậm hơn. Hai kiểu thịt cho hai kết cấu khác nhau trong cùng một tô.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.5,
+      0.0,
+      0.75,
+      0.0,
+      0.0,
+      0.0,
+      0.25,
+      0.5,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 130,
+    "name": "Bánh bông lan mini",
+    "description": "Bánh nhỏ xốp, nướng trong các cup giấy nhiều màu đỏ, xanh, vàng, đựng trong hộp nhựa tròn. Vỏ mềm, ruột xốp, vị ngọt nhẹ và thơm bơ. Đây là loại bánh ăn vặt hoặc quà biếu.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.25,
+      0.0,
+      0.25,
+      0.0,
+      0.0,
+      0.0,
+      0.5,
+      0.0,
+      0.25,
+      0.5
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 144,
+    "name": "Ốc Móng Tay Xào Rau Muống",
+    "description": "Ốc móng tay nhỏ, thịt ngọt và hơi dai. Xào cùng rau muống, thơm tỏi và mặn vừa. Vị ngọt của ốc và rau muống giòn hòa với nhau.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.5,
+      0.0,
+      0.75,
+      0.0,
+      0.0,
+      0.0,
+      0.25,
+      0.5,
+      0.5,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 159,
+    "name": "Tôm Chiên Bơ",
+    "description": "Tôm được chiên rồi xào cùng bơ và tỏi. Vỏ tôm giòn, thịt chắc và ngọt, vị béo thơm của bơ và hơi mặn. Ăn nóng để giữ độ giòn.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.25,
+      0.0,
+      0.5,
+      0.0,
+      0.0,
+      0.0,
+      0.75,
+      0.25,
+      0.5,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 174,
+    "name": "Chạch Nướng Riềng Mẻ",
+    "description": "Cá chạch nướng cùng riềng và mẻ, thơm mùi riềng, chua nhẹ từ mẻ và hơi cay. Thịt cá mềm, ngọt và có vị đậm đà.",
+    "production_vector": [
+      0.5,
+      0.5,
+      0.25,
+      0.0,
+      0.75,
+      0.25,
+      0.0,
+      0.0,
+      0.25,
+      0.25,
+      0.5,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 191,
+    "name": "Xôi thập cẩm",
+    "description": "Xôi thập cẩm thơm ngon với hạt nếp dẻo mềm, nóng hổi, kết hợp cùng đa dạng topping hấp dẫn như chả, ruốc, xúc xích, trứng và hành phi giòn thơm. Từng nguyên liệu hòa quyện tạo nên hương vị đậm đà, béo bùi và đầy đủ dinh dưỡng, mang đến món ăn hấp dẫn, ngon miệng cho mọi bữa ăn.",
+    "production_vector": [
+      0.25,
+      0.0,
+      0.75,
+      0.0,
+      0.75,
+      0.0,
+      0.0,
+      0.0,
+      0.75,
+      0.25,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 195,
+    "name": "Lòng lợn luộc",
+    "description": "Lòng lợn luộc thơm ngon với phần lòng được sơ chế kỹ lưỡng, luộc chín vừa tới, giữ được độ giòn dai, béo nhẹ và hương vị tự nhiên hấp dẫn. Thưởng thức cùng nước mắm chấm đậm đà, chanh tươi và chút ớt cay, món ăn mang đến trải nghiệm dân dã, đậm vị, thích hợp cho những bữa ăn sum họp hoặc lai rai cùng bạn bè.",
+    "production_vector": [
+      0.25,
+      0.25,
+      0.5,
+      0.0,
+      0.5,
+      0.25,
+      0.0,
+      0.0,
+      0.5,
+      0.25,
+      0.5,
+      0.25
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 231,
+    "name": "Ba ba nướng",
+    "description": "Ba ba nướng thơm lừng với thịt ba ba mềm ngọt, săn chắc và béo thơm tự nhiên, được tẩm ướp gia vị đậm đà cùng sả, riềng, tỏi và các loại gia vị đặc trưng. Nướng trên than hồng đến khi vàng thơm hấp dẫn, món ăn giữ trọn vị ngọt của thịt, hòa quyện cùng hương khói đặc trưng, tạo nên trải nghiệm ẩm thực độc đáo, đậm đà và khó cưỡng.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.5,
+      0.0,
+      0.75,
+      0.25,
+      0.0,
+      0.0,
+      0.5,
+      0.25,
+      0.75,
+      1.0
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 238,
+    "name": "Nem lụi",
+    "description": "Nem lụi nướng than thơm lừng với những miếng thịt được tẩm ướp gia vị đậm đà, nướng trên than hồng đến khi vàng óng, cháy cạnh hấp dẫn. Lớp ngoài thơm giòn nhẹ, bên trong mềm mọng, giữ trọn vị ngọt tự nhiên cùng hương khói than đặc trưng, tạo nên món ăn đậm đà, hấp dẫn khó cưỡng. Thưởng thức cùng rau sống, dưa góp và nước chấm đặc biệt càng thêm tròn vị.",
+    "production_vector": [
+      0.5,
+      0.25,
+      0.5,
+      0.0,
+      0.75,
+      0.25,
+      0.25,
+      0.0,
+      0.5,
+      0.5,
+      0.75,
+      1.0
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 258,
+    "name": "Cơm nắm cá ngừ",
+    "description": "Cơm nắm cá ngừ thơm ngon với những nắm cơm dẻo mềm, được kết hợp cùng nhân cá ngừ đậm đà, béo thơm và hòa quyện cùng sốt mayonnaise hấp dẫn. Bọc bên ngoài bởi lớp rong biển thơm nhẹ, món ăn mang đến hương vị hài hòa giữa vị ngọt của cơm, vị béo của cá ngừ và chút mặn mà đặc trưng, tạo nên món ăn tiện lợi, ngon miệng và đầy cuốn hút.",
+    "production_vector": [
+      0.25,
+      0.0,
+      0.5,
+      0.0,
+      0.75,
+      0.0,
+      0.0,
+      0.0,
+      0.75,
+      0.25,
+      0.5,
+      0.5
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 261,
+    "name": "Mỳ Udon",
+    "description": "Mỳ Udon là món mì truyền thống nổi tiếng của Nhật Bản, với sợi mì to, dày, mềm dai và có độ đàn hồi đặc trưng. Mì được kết hợp cùng nước dùng thanh ngọt đậm đà, topping đa dạng như thịt bò, tempura, trứng và rau xanh, mang đến hương vị thơm ngon, ấm áp và hấp dẫn trong từng tô.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.5,
+      0.0,
+      0.75,
+      0.0,
+      0.0,
+      0.0,
+      0.5,
+      0.25,
+      0.5,
+      0.5
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 263,
+    "name": "Khô mực đom đóm",
+    "description": "Khô mực dom dóm là món ăn hấp dẫn với những con mực nhỏ được phơi khô tự nhiên, giữ trọn vị ngọt đặc trưng của biển. Khi nướng lên, mực tỏa hương thơm lừng, dai mềm vừa phải, càng nhai càng ngọt đậm đà. Thích hợp thưởng thức cùng tương ớt hoặc muối tiêu chanh, mang đến hương vị thơm ngon khó cưỡng.",
+    "production_vector": [
+      0.75,
+      0.25,
+      0.5,
+      0.0,
+      0.75,
+      0.25,
+      0.0,
+      0.0,
+      0.25,
+      0.0,
+      0.5,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 267,
+    "name": "Bánh xèo hà nội",
+    "description": "Bánh xèo Hà Nội hấp dẫn với lớp vỏ vàng giòn rụm, thơm béo, bên trong là nhân tôm, thịt và giá đỗ tươi ngon. Bánh được thưởng thức cùng rau sống xanh mát, cuốn bánh tráng và chấm nước mắm chua ngọt đậm đà, tạo nên sự hòa quyện hoàn hảo giữa vị giòn, béo, thanh mát và thơm ngon khó cưỡng.",
+    "production_vector": [
+      0.5,
+      0.5,
+      0.5,
+      0.0,
+      0.75,
+      0.25,
+      0.5,
+      0.0,
+      0.75,
+      0.75,
+      0.5,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 273,
+    "name": "Chân gà nướng ống tre",
+    "description": "Chân gà nướng ống tre là món ăn độc đáo với chân gà được tẩm ướp gia vị đậm đà, nướng trong ống tre giúp giữ trọn độ mềm ngon và hương thơm tự nhiên. Chân gà vàng óng, dai giòn sần sật, thấm đều gia vị cay thơm hấp dẫn, hòa quyện cùng mùi tre nướng đặc trưng tạo nên hương vị đậm đà, khó cưỡng.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.5,
+      0.0,
+      0.5,
+      0.5,
+      0.0,
+      0.0,
+      0.5,
+      0.0,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 281,
+    "name": "Kimbap thường",
+    "description": "Kimbap thường là món ăn truyền thống Hàn Quốc hấp dẫn với những cuộn cơm dẻo thơm được cuốn khéo léo trong lớp rong biển xanh đậm. Phần nhân gồm trứng chiên, xúc xích, cà rốt, dưa chuột và củ cải vàng, tạo nên sự hòa quyện giữa vị ngọt thanh, béo nhẹ và độ giòn tươi ngon. Từng lát kimbap đẹp mắt, đầy màu sắc, thơm ngon và tiện lợi khi thưởng thức.",
+    "production_vector": [
+      0.5,
+      0.25,
+      0.5,
+      0.0,
+      0.5,
+      0.0,
+      0.25,
+      0.0,
+      0.25,
+      0.5,
+      0.5,
+      0.5
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 294,
+    "name": "Kimbap chiên",
+    "description": "Kimbap chiên là món ăn Hàn Quốc hấp dẫn với những cuộn cơm rong biển đầy đặn, được chiên vàng giòn bên ngoài, giữ nguyên phần nhân mềm thơm bên trong. Lớp vỏ giòn rụm hòa quyện cùng cơm dẻo, trứng, xúc xích và rau củ tươi ngon tạo nên hương vị hài hòa, béo thơm và đậm đà. Từng lát kimbap vàng óng, đẹp mắt, thưởng thức cùng tương ớt hoặc sốt mayonnaise càng thêm cuốn hút.",
+    "production_vector": [
+      0.25,
+      0.0,
+      0.5,
+      0.0,
+      0.5,
+      0.25,
+      0.0,
+      0.0,
+      0.75,
+      0.25,
+      0.5,
+      0.5
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 319,
+    "name": "Nem thịt",
+    "description": "Nem thịt là món ăn thơm ngon, hấp dẫn với phần thịt được tẩm ướp gia vị đậm đà, cuốn khéo léo trong lớp bánh đa nem mỏng giòn và chiên vàng ruộm. Lớp vỏ giòn rụm hòa quyện cùng phần nhân thịt mềm ngọt, thơm lừng tạo nên hương vị hài hòa, béo thơm khó cưỡng. Thưởng thức cùng rau sống tươi xanh và nước chấm chua ngọt mang đến trải nghiệm ẩm thực đậm đà, tròn vị.",
+    "production_vector": [
+      0.5,
+      0.5,
+      0.5,
+      0.0,
+      0.75,
+      0.25,
+      0.0,
+      0.0,
+      0.75,
+      0.5,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 331,
+    "name": "Sữa tươi cafe",
+    "description": "Sữa tươi cà phê là thức uống thơm ngon với sự hòa quyện giữa vị cà phê đậm đà, hơi đắng nhẹ và sữa tươi béo mịn, ngọt dịu. Từng lớp sữa trắng mềm mại kết hợp cùng cà phê thơm nồng tạo nên hương vị hài hòa, hấp dẫn. Thưởng thức cùng đá lạnh mang đến cảm giác mát lành, sảng khoái và đầy cuốn hút.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.0,
+      0.25,
+      0.0,
+      0.0,
+      0.75,
+      0.0,
+      0.5,
+      0.25,
+      0.5,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 335,
+    "name": "Iced tea",
+    "description": "Iced tea là thức uống giải khát quen thuộc với hương trà thơm dịu, vị chát nhẹ thanh tao và hậu vị ngọt tự nhiên. Được pha chế vừa vị và kết hợp cùng đá lạnh, mang đến cảm giác mát lành, sảng khoái và dễ chịu. Một ly trà đá đơn giản nhưng đầy tinh tế, giúp giải nhiệt và làm tươi mới tinh thần trong những ngày nóng.",
+    "production_vector": [
+      0.25,
+      0.0,
+      0.0,
+      0.25,
+      0.0,
+      0.0,
+      1.0,
+      0.5,
+      0.0,
+      0.5,
+      0.25,
+      0.5
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 349,
+    "name": "Bánh xèo truyền thống",
+    "description": "Bánh xèo truyền thống với lớp vỏ vàng giòn rụm, thơm lừng, bên trong là nhân tôm thịt, giá đỗ tươi ngon. Ăn kèm rau sống xanh mát và nước mắm chua ngọt đậm đà, mang đến hương vị dân dã, đậm đà đặc trưng của ẩm thực Việt Nam.",
+    "production_vector": [
+      0.5,
+      0.5,
+      0.5,
+      0.0,
+      0.75,
+      0.25,
+      0.5,
+      0.0,
+      0.75,
+      0.75,
+      0.5,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 353,
+    "name": "Quẩy nhồi hải sản chiên với sốt nấm truffle",
+    "description": "Quẩy được nhồi nhân hải sản xay rồi chiên vàng, phủ vừng rang và rưới sốt nấm truffle béo thơm. Lớp vỏ ngoài giòn rụm, nhân hải sản bên trong ngọt và mềm.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.5,
+      0.0,
+      0.75,
+      0.0,
+      0.0,
+      0.0,
+      0.75,
+      0.25,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 397,
+    "name": "Gà om tàu xì",
+    "description": "Gà chặt miếng om trong nồi đất với tàu xì (đậu đen lên men), tỏi và ớt chuông. Nước om đậm, thơm mùi tàu xì đặc trưng.",
+    "production_vector": [
+      0.25,
+      0.0,
+      0.75,
+      0.0,
+      0.75,
+      0.0,
+      0.0,
+      0.0,
+      0.5,
+      0.25,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 401,
+    "name": "Đậu phụ Tứ Xuyên",
+    "description": "Đậu phụ non nấu với thịt băm, tương ớt đậu và tiêu Tứ Xuyên theo kiểu Mapo. Vị cay, tê, mặn ngọt, rất đưa cơm.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.75,
+      0.0,
+      0.75,
+      0.75,
+      0.0,
+      0.0,
+      0.5,
+      0.25,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 405,
+    "name": "Ba loại rau xào sốt samba",
+    "description": "Ba loại rau theo mùa xào với sốt sambal cay kiểu Mã Lai. Rau giòn, sốt cay thơm và đậm vị.",
+    "production_vector": [
+      0.25,
+      0.0,
+      0.5,
+      0.0,
+      0.75,
+      0.75,
+      0.0,
+      0.0,
+      0.5,
+      0.5,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 421,
+    "name": "Bánh tráng Trảng Bàng Tây Ninh phơi sương Đặc Biệt",
+    "description": "Mâm bánh tráng phơi sương đặc biệt gồm ba chỉ heo quay, bò tơ và cá kèo chiên giòn, ăn cùng rau rừng, bún và mắm nêm. Một đĩa được thử nhiều kiểu cuốn, hợp cho nhóm đông người.",
+    "production_vector": [
+      0.5,
+      0.5,
+      0.75,
+      0.25,
+      0.75,
+      0.25,
+      0.0,
+      0.25,
+      0.75,
+      0.75,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 424,
+    "name": "Bánh tráng Trảng Bàng phơi sương cuốn bò tơ (Chính hiệu)",
+    "description": "Bò tơ Tây Ninh luộc chín tới, thái mỏng, cuốn cùng bánh tráng Trảng Bàng phơi sương và rau rừng các loại, chấm mắm nêm. Thịt bò mềm, ngọt và không bị dai.",
+    "production_vector": [
+      0.5,
+      0.25,
+      0.5,
+      0.25,
+      0.75,
+      0.25,
+      0.25,
+      0.25,
+      0.25,
+      0.75,
+      0.5,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 442,
+    "name": "Bê chao tỏi mộc trà Phương Nam",
+    "description": "Thịt bê non chao giòn, mềm ngọt, đượm hương tỏi phi bùi béo và thoang thoảng vị trà. Ăn kèm chén chấm đậm đà.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.5,
+      0.0,
+      0.75,
+      0.0,
+      0.0,
+      0.25,
+      0.75,
+      0.25,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 444,
+    "name": "Bê tái chanh",
+    "description": "Thịt bê tái chín mềm mọng bóp cùng chanh tươi, sả và ớt, ăn với rau thơm và chén nước chấm. Vị chua cay thanh mát.",
+    "production_vector": [
+      0.25,
+      0.75,
+      0.5,
+      0.0,
+      0.5,
+      0.5,
+      0.5,
+      0.0,
+      0.25,
+      0.75,
+      0.5,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 487,
+    "name": "Chim câu xúc bánh đa quê",
+    "description": "Thịt chim bồ câu băm xào thơm với hành và rau gia vị, ăn bằng cách xúc cùng bánh đa quê nướng giòn.",
+    "production_vector": [
+      0.25,
+      0.0,
+      0.5,
+      0.0,
+      0.75,
+      0.0,
+      0.0,
+      0.0,
+      0.5,
+      0.25,
+      0.5,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 490,
+    "name": "Khoai lang chiên vừng",
+    "description": "Khoai lang cắt thanh chiên vàng giòn, rắc vừng rang thơm bùi, vị ngọt tự nhiên; món ăn chơi chấm kèm tương ớt.",
+    "production_vector": [
+      0.75,
+      0.0,
+      0.25,
+      0.0,
+      0.25,
+      0.25,
+      0.0,
+      0.0,
+      0.75,
+      0.25,
+      0.5,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 518,
+    "name": "Ốc nướng tiêu xanh",
+    "description": "Ốc nướng cùng sốt tiêu xanh cay thơm, thịt ốc giòn ngọt; món nhắm đậm vị, ăn nóng ngay khi vừa nướng.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.5,
+      0.0,
+      0.75,
+      0.75,
+      0.0,
+      0.0,
+      0.25,
+      0.25,
+      0.5,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 531,
+    "name": "Lẩu cá tầm măng cay",
+    "description": "Lẩu cá tầm nấu măng chua cay, nước dùng đậm vị; thịt cá tầm chắc ngọt, ăn kèm rau nhúng.",
+    "production_vector": [
+      0.5,
+      0.75,
+      0.5,
+      0.0,
+      0.75,
+      0.75,
+      0.0,
+      0.0,
+      0.25,
+      0.5,
+      0.75,
+      0.5
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 580,
+    "name": "Gà chiên Karaage",
+    "description": "Karaage: thịt gà ướp xì dầu, gừng, tỏi rồi chiên giòn theo kiểu Nhật, vỏ vàng giòn, bên trong mọng nước; ăn kèm chanh và rau xanh. Món dễ ăn, hợp cả bữa chính lẫn làm món nhắm.",
+    "production_vector": [
+      0.25,
+      0.25,
+      0.5,
+      0.0,
+      0.75,
+      0.0,
+      0.0,
+      0.0,
+      0.75,
+      0.25,
+      0.5,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 612,
+    "name": "Sashimi Mix B",
+    "description": "Đĩa sashimi tổng hợp gồm 5 lát cá hồi, 5 lát cá ngừ và 5 lát cá kiếm, bày cùng lá tía tô, wasabi và rau trang trí. Phần vừa phải để thử ba vị cá phổ biến.",
+    "production_vector": [
+      0.25,
+      0.0,
+      0.25,
+      0.0,
+      0.75,
+      0.25,
+      0.25,
+      0.0,
+      0.5,
+      1.0,
+      0.5,
+      0.5
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 621,
+    "name": "Sushi tôm",
+    "description": "Sushi nigiri tôm: tôm luộc bóc vỏ xẻ bướm, đỏ cam đẹp mắt, đặt trên nắm cơm trộn giấm; thịt tôm ngọt chắc, vị dịu, phù hợp cả với người không ăn đồ sống.",
+    "production_vector": [
+      0.5,
+      0.25,
+      0.25,
+      0.0,
+      0.5,
+      0.0,
+      0.0,
+      0.0,
+      0.25,
+      0.5,
+      0.25,
+      0.25
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 628,
+    "name": "Sushi bò Fuji (Fuji Wagyu)",
+    "description": "Sushi nigiri bò Fuji với lát thịt bò vân mỡ hồng đẹp, khò lửa nhẹ cho thơm, đặt trên nắm cơm giấm; thịt mềm tan, béo ngọt.",
+    "production_vector": [
+      0.5,
+      0.25,
+      0.25,
+      0.0,
+      0.75,
+      0.0,
+      0.0,
+      0.0,
+      0.75,
+      0.5,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 637,
+    "name": "Cơm tấm nọng - bì - chả",
+    "description": "Đĩa cơm nhiều tầng vị: nọng nướng mặn ngọt, giòn sần sật và thơm khói; bì dai mềm, bùi thơm mùi thính; chả hấp mềm mịn, béo ngậy vị trứng. Ăn cùng cơm tấm tơi, mỡ hành và nước mắm ớt chua ngọt, mỗi miếng vừa đậm vừa béo, đồ chua giòn mát giúp ăn hết đĩa không ngán.",
+    "production_vector": [
+      0.5,
+      0.5,
+      0.75,
+      0.0,
+      0.75,
+      0.25,
+      0.25,
+      0.0,
+      0.75,
+      0.5,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 654,
+    "name": "Xiao Long Bao",
+    "description": "Vỏ bánh mỏng, dẻo, gấp nếp xoắn trên đỉnh; bên trong là nhân thịt heo mềm ngọt ngập nước súp nóng. Cắn nhẹ một lỗ, nước súp béo ngọt tràn ra; chấm giấm đen với gừng thái sợi cho vị chua thơm cân lại độ béo. Ăn khi còn nóng.",
+    "production_vector": [
+      0.5,
+      0.5,
+      0.5,
+      0.0,
+      0.75,
+      0.0,
+      0.0,
+      0.0,
+      0.75,
+      0.25,
+      0.75,
+      0.5
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 666,
+    "name": "Rau Dền Trứng Bắc Thảo",
+    "description": "Rau dền mềm, ngọt mát, nấu cùng trứng bắc thảo cắt miếng. Trứng bắc thảo có lòng trắng dai giòn, lòng đỏ béo bùi với mùi đặc trưng; vị béo của trứng làm món rau thanh mát thêm đậm đà.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.5,
+      0.0,
+      0.5,
+      0.0,
+      0.5,
+      0.0,
+      0.5,
+      0.5,
+      0.5,
+      0.5
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 667,
+    "name": "Cải HongKong",
+    "description": "Cải ngồng (choy sum) chần vừa chín nên thân giòn ngọt, lá mềm; phủ tỏi phi vàng thơm và rưới nước sốt mặn ngọt nhẹ. Món rau thanh, giòn mát, cân lại các món dimsum và món chiên.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.5,
+      0.0,
+      0.5,
+      0.0,
+      0.5,
+      0.0,
+      0.25,
+      0.75,
+      0.25,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 681,
+    "name": "Há Cảo Ngọc Bích (3 viên)",
+    "description": "Vỏ bánh màu xanh ngọc, dẻo mỏng, thơm nhẹ mùi rau; nhân tôm giòn ngọt. Vị thanh mát, ngọt tự nhiên, vỏ mềm dai ăn trơn miệng.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.25,
+      0.0,
+      0.5,
+      0.0,
+      0.5,
+      0.0,
+      0.25,
+      0.5,
+      0.25,
+      0.25
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 683,
+    "name": "Xíu Mại Rong Biển (3 viên)",
+    "description": "Xíu mại cuộn rong biển: lớp rong biển thơm mùi biển, mặn nhẹ bọc nhân tôm thịt chắc ngọt, trên điểm trứng cá đỏ. Vị ngọt của nhân hòa vị umami của rong biển, lạ miệng mà dễ ăn.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.5,
+      0.0,
+      0.75,
+      0.0,
+      0.0,
+      0.0,
+      0.5,
+      0.25,
+      0.5,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 698,
+    "name": "Hoành Thánh Tứ Xuyên",
+    "description": "Hoành thánh vỏ mỏng trơn, nhân thịt mềm ngọt, rưới dầu ớt Tứ Xuyên đỏ: cay nồng, tê nhẹ đầu lưỡi, thoảng vị chua và thơm tỏi, hành lá. Vị cay tê đậm đà, ăn nóng rất kích thích vị giác.",
+    "production_vector": [
+      0.25,
+      0.25,
+      0.5,
+      0.0,
+      0.75,
+      0.75,
+      0.0,
+      0.0,
+      0.5,
+      0.25,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 709,
+    "name": "Sườn Lợn Ướp Gia Vị",
+    "description": "Sườn heo ướp gia vị đậm, thường có tỏi, sả, ớt và nước mắm, rồi nướng hoặc chiên. Vị mặn ngọt, thơm mùi nướng, thịt mềm và có lớp mỡ béo nhẹ. Ăn cùng cơm hoặc rau sống.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.75,
+      0.0,
+      0.75,
+      0.25,
+      0.0,
+      0.0,
+      0.5,
+      0.25,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 724,
+    "name": "Dê Hấp Xả",
+    "description": "Thịt dê hấp với sả nên mùi dê được khử bớt, thơm sả nhẹ. Thịt mềm, ngọt tự nhiên và ít béo. Chấm muối tiêu chanh hoặc mắm gừng sẽ hợp hơn.",
+    "production_vector": [
+      0.5,
+      0.25,
+      0.25,
+      0.0,
+      0.5,
+      0.25,
+      0.0,
+      0.0,
+      0.25,
+      0.25,
+      0.5,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 736,
+    "name": "Mỳ Bò Kho",
+    "description": "Nước bò kho đỏ cam, sánh nhẹ, thơm mùi sả, quế hồi và ngũ vị, vị mặn ngọt đậm đà, hơi cay. Thịt bò kho mềm rục, thấm gia vị; cà rốt ngọt mềm, hành lá thơm. Sợi mì thấm nước kho, ăn ấm bụng và no lâu.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.5,
+      0.0,
+      0.75,
+      0.25,
+      0.0,
+      0.0,
+      0.5,
+      0.25,
+      0.75,
+      1.0
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 748,
+    "name": "Lợn mán nướng",
+    "description": "Lợn mán nướng hấp dẫn với những miếng thịt tươi ngon, phần bì giòn nhẹ, thịt mềm ngọt và săn chắc. Thịt được tẩm ướp cùng các loại gia vị, mắc khén, sả và chút ớt, sau đó nướng trên than hồng cho vàng thơm, dậy mùi đặc trưng. Hương vị đậm đà, thơm lừng, hòa quyện cùng vị ngọt tự nhiên của thịt, ăn kèm rau sống và nước chấm tạo nên món ngon khó cưỡng.",
+    "production_vector": [
+      0.5,
+      0.25,
+      0.5,
+      0.0,
+      0.75,
+      0.5,
+      0.0,
+      0.0,
+      0.5,
+      0.5,
+      0.75,
+      1.0
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 764,
+    "name": "Ba chỉ heo nướng tảng sốt kim chi",
+    "description": "Ba chỉ heo nướng tảng sốt kim chi hấp dẫn với miếng thịt ba chỉ dày tảng, nướng vàng xém cạnh, lớp bì giòn nhẹ, phần thịt mềm mọng xen lẫn mỡ béo thơm. Thịt được phủ sốt kim chi chua cay, đậm đà, hòa quyện cùng vị ngọt tự nhiên và hương thơm nướng đặc trưng. Sự kết hợp giữa vị béo của thịt, chút cay nồng của kim chi tạo nên món ăn thơm ngon, kích thích vị giác, ăn kèm rau xanh hoặc cuốn lá cải đều rất cuốn.",
+    "production_vector": [
+      0.5,
+      0.75,
+      0.5,
+      0.0,
+      0.75,
+      0.5,
+      0.0,
+      0.0,
+      0.75,
+      0.25,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 793,
+    "name": "Hạt Hướng Dương",
+    "description": "Hạt hướng dương rang giòn, bùi, mặn ngọt nhẹ, thơm mùi rang; món nhâm nhi khi ngồi uống nước cùng bạn bè.",
+    "production_vector": [
+      0.25,
+      0.0,
+      0.5,
+      0.25,
+      0.25,
+      0.0,
+      0.0,
+      0.0,
+      0.5,
+      0.0,
+      0.25,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 797,
+    "name": "Thịt quay đòn",
+    "description": "Ba chỉ ướp mắc mật, ngũ vị và lá móc mật rồi quay chậm trên đòn tre bên lửa than hồng. Lớp bì giòn tan như bánh đa, thịt bên trong mềm và mọng nước, vị mặn ngọt đậm đà với chút tê nhẹ nơi đầu lưỡi. Mùi khói than quyện hương lá móc mật để lại hậu vị béo thơm mà không ngấy.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.5,
+      0.0,
+      0.75,
+      0.25,
+      0.0,
+      0.0,
+      0.75,
+      0.0,
+      0.75,
+      1.0
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 800,
+    "name": "Bún hến chấm gạch cua",
+    "description": "Hến xào thơm với hành tỏi, ăn cùng bún mềm, rau thơm và bánh đa giòn, chấm nước gạch cua béo ngậy. Vị ngọt thanh của hến, béo của gạch cua và chút chua cay của nước chấm hòa vào nhau, để lại hậu vị mát và nhẹ nhàng đậm chất đồng quê.",
+    "production_vector": [
+      0.5,
+      0.5,
+      0.5,
+      0.0,
+      0.75,
+      0.25,
+      0.25,
+      0.0,
+      0.75,
+      0.5,
+      0.5,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 812,
+    "name": "Thịt nạc vai xào nấm rơm",
+    "description": "Thịt nạc vai xào nấm rơm là món ăn thơm ngon, hấp dẫn với thịt nạc vai mềm ngọt, xen chút béo nhẹ, kết hợp cùng nấm rơm tươi giòn, ngọt tự nhiên. Thịt và nấm được xào trên lửa lớn, thấm đều gia vị, hòa quyện cùng hành tỏi phi thơm và chút tiêu cay nhẹ, tạo nên hương vị đậm đà, thanh ngọt và đầy hấp dẫn. Món ăn nóng hổi, thích hợp dùng cùng cơm trắng trong những bữa ăn gia đình.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.5,
+      0.0,
+      0.75,
+      0.25,
+      0.0,
+      0.0,
+      0.25,
+      0.5,
+      0.5,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 829,
+    "name": "Thịt dải cháy tỏi",
+    "description": "Dải cháy tỏi chinh phục thực khách nhờ kết cấu độc đáo, giòn sần sật nhưng vẫn giữ được độ mềm ngọt, không hề khô hay ngấy mỡ. Từng miếng thịt dải lợn được tẩm ướp gia vị đậm đà, chiên áp chảo vàng ruộm trên lửa lớn tạo lớp vỏ xém cạnh thơm lừng. Phủ đều bên trên là những lát tỏi phi giòn rụm, tỏa hương thơm nồng nàn quyến rũ. Khi thưởng thức, vị ngọt đậm tự nhiên của thịt hòa quyện cùng chút béo bùi của tỏi cháy và gia vị mặn ngọt hài hòa, mang lại món nhậu và món mặn đưa cơm cuốn hút khó cưỡng.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.5,
+      0.25,
+      0.75,
+      0.0,
+      0.0,
+      0.0,
+      0.5,
+      0.25,
+      0.75,
+      1.0
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 837,
+    "name": "Lẩu ngựa thắng cố",
+    "description": "Lẩu ngựa thắng cố mang đậm bản sắc ẩm thực vùng cao Tây Bắc với hương vị nồng nàn, độc đáo và đầy cuốn hút. Nước dùng được ninh kỳ công từ xương ngựa cùng thảo quả, quế, hồi, sả, gừng tạo nên vị ngọt đậm đà, thơm lừng đặc trưng mà không hề gây ngấy. Nồi lẩu nóng hổi quy tụ đầy đủ thịt nạc ngựa mềm ngọt, gân giòn sần sật cùng lòng, tim, tiết bùi béo đậm vị. Khi nhúng kèm các loại rau cải mèo, ngồng cải xanh mướt và chấm đẫm chẩm chéo hoặc muối ớt chanh cay nồng, món ăn mang lại trải nghiệm ấm áp, bùng nổ vị giác.",
+    "production_vector": [
+      0.5,
+      0.25,
+      0.5,
+      0.25,
+      0.75,
+      0.5,
+      0.0,
+      0.0,
+      0.5,
+      0.5,
+      0.75,
+      1.0
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 841,
+    "name": "Gà H. Mông Hấp Bát Bảo",
+    "description": "Gà H'Mông hấp bát bảo là sự kết hợp tinh hoa giữa đặc sản núi rừng Tây Bắc và các vị thảo mộc bổ dưỡng. Gà H'Mông xương đen, thịt săn chắc được nhồi bên trong hỗn hợp bát bảo gồm hạt sen bùi bở, táo đỏ, kỷ tử, nấm hương, ý dĩ và long nhãn ngọt thanh. Qua quá trình hấp cách thủy kỳ công, từng thớ thịt gà chín mềm mọng, giữ trọn vị ngọt đậm đà tự nhiên mà không hề bở hay ngấy, quyện cùng hương thơm thảo mộc dịu nhẹ, thanh tao. Món ăn thưởng thức nóng hổi, mang lại cảm giác ấm bụng, bổ dưỡng và tinh tế khó quên.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.25,
+      0.0,
+      0.75,
+      0.0,
+      0.0,
+      0.0,
+      0.25,
+      0.25,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 842,
+    "name": "Cá Trình Om Chuối Đậu",
+    "description": "Cá trình om chuối đậu là tinh hoa ẩm thực truyền thống mang hương vị đậm đà, béo ngậy và đầy quyến rũ. Từng khúc cá trình tươi dày mình, lớp da giòn sần sật, thớ thịt săn chắc ngọt đậm và giàu dinh dưỡng được om mềm thấm đẫm gia vị. Hòa quyện hoàn hảo cùng chuối xanh bùi dẻo, đậu phụ rán vàng béo bùi và thịt ba chỉ mềm thơm trong phần nước dùng vàng óng ánh nghệ tươi. Nước sốt sánh mịn mang vị chua thanh dịu của mẻ, đậm đà mắm tôm và dậy mùi thơm nồng nàn của lá lốt, tía tô. Thưởng thức nóng cùng bún tươi hoặc cơm trắng đều tròn vị khó quên.",
+    "production_vector": [
+      0.5,
+      0.5,
+      0.5,
+      0.0,
+      0.75,
+      0.0,
+      0.0,
+      0.25,
+      0.75,
+      0.25,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 861,
+    "name": "Gà không lối thoát",
+    "description": "Gà không lối thoát là món đặc sản độc đáo gây ấn tượng mạnh cả về hình thức lẫn hương vị. Nguyên con gà ta tươi ngon được tẩm ướp gia vị đậm đà, hấp chín tới để giữ trọn độ mềm ngọt, sau đó được bọc kín bên ngoài bởi lớp xôi nếp nương dẻo thơm rồi đem chiên vàng ruộm. Khi cắt lớp vỏ xôi giòn rụm, nóng hổi bên ngoài, làn khói thơm lừng mùi lá chanh, sả và nước thịt gà ngọt lịm tỏa ra đầy quyến rũ. Từng miếng thịt gà săn chắc, thấm vị hòa quyện cùng xôi nếp ngoài giòn trong dẻo và muối tiêu chanh ớt mang lại trải nghiệm ẩm thực khó quên.",
+    "production_vector": [
+      0.5,
+      0.25,
+      0.5,
+      0.0,
+      0.75,
+      0.25,
+      0.0,
+      0.0,
+      0.75,
+      0.25,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 866,
+    "name": "Cơm gà sốt cay ngọt",
+    "description": "Cơm gà sốt cay ngọt mang đến sự bùng nổ vị giác đầy lôi cuốn với sắc đỏ cam óng ánh bắt mắt và hương thơm nồng nàn quyến rũ. Từng miếng thịt gà tươi ngon được tẩm bột chiên giòn rụm bên ngoài, mềm mọng bên trong rồi áo đều lớp nước sốt cay nồng hòa quyện cùng vị ngọt dịu hài hòa, điểm xuyết thêm lạc rang bùi thơm. Ăn kèm hạt cơm trắng dẻo thơm nóng hổi, rau xà lách thanh mát và đồ chua giúp cân bằng vị giác hoàn hảo. Đây là lựa chọn lý tưởng cho một bữa ăn đậm đà, tròn vị và đầy năng lượng.",
+    "production_vector": [
+      0.75,
+      0.25,
+      0.5,
+      0.0,
+      0.75,
+      0.75,
+      0.25,
+      0.0,
+      0.75,
+      0.5,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 878,
+    "name": "Lòng xào mề trứng non",
+    "description": "Lòng mề xào trứng non đậu đũa là món ăn đậm đà, bắt cơm và cực kỳ lôi cuốn nhờ sự hòa quyện tinh tế cả về màu sắc lẫn hương vị. Những hạt trứng gà non vàng ươm, béo bùi quyện cùng lòng mề gà tươi ngon giòn sần sật được xào săn trên lửa lớn để thấm đẫm gia vị. Điểm xuyết thêm đậu đũa xanh mướt giòn ngọt, ớt sừng đỏ rực và hành lá thơm lừng tạo nên tổng thể hài hòa, chống ngấy hiệu quả. Thưởng thức nóng hổi cùng cơm trắng dẻo thơm và chấm kèm chén xì dầu ớt cay nồng mang lại trải nghiệm ẩm thực tròn vị khó quên.",
+    "production_vector": [
+      0.25,
+      0.0,
+      0.5,
+      0.0,
+      0.75,
+      0.5,
+      0.0,
+      0.0,
+      0.5,
+      0.5,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 920,
+    "name": "Dê xông hơi",
+    "description": "Dê xông hơi là món đặc sản trứ danh đầy lôi cuốn, chinh phục thực khách nhờ cách chế biến độc đáo giữ trọn vẹn vị ngọt tự nhiên của thịt tươi. Những miếng thịt dê tươi ngon, thái mỏng vừa ăn có cả lớp da giòn sần sật được tẩm ướp nhẹ nhàng cùng sả cây đập dập, lá tía tô, gừng tươi và gia vị truyền thống. Khi đặt lên nồi đá nóng hoặc chõ xông hơi trực tiếp tại bàn, hơi nước thảo mộc bốc lên nghi ngút giúp thịt chín tới mềm mọng, thơm lừng mà không hề bị khô hay hôi. Cuốn kèm rau rừng tươi mát và chấm đẫm chao đỏ béo ngậy mang lại trải nghiệm tròn vị khó quên.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.5,
+      0.0,
+      0.75,
+      0.25,
+      0.25,
+      0.0,
+      0.5,
+      0.75,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 921,
+    "name": "Vịt om sấu",
+    "description": "Vịt om sấu là món đặc sản mang đậm hương vị ẩm thực Hà Thành, chinh phục thực khách nhờ sự hòa quyện tinh tế giữa vị béo ngậy của thịt vịt và vị chua thanh mát lành. Những miếng thịt vịt cỏ tươi ngon được chặt vừa ăn, tẩm ướp đậm đà cùng sả, gừng, tỏi, hành tím rồi xào săn trước khi đem om nhừ. Nước dùng sánh nhẹ, thơm lừng mùi rau ngổ và mùi tàu, quyện cùng vị chua dịu tự nhiên từ những quả sấu xanh bùi bùi và khoai sọ dẻo thơm tan ngay đầu lưỡi. Thưởng thức nóng hổi cùng bún tươi hoặc cơm trắng, chấm kèm mắm gừng ớt mang lại trải nghiệm tròn vị khó quên.",
+    "production_vector": [
+      0.5,
+      0.75,
+      0.5,
+      0.0,
+      0.75,
+      0.5,
+      0.25,
+      0.0,
+      0.75,
+      0.5,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 924,
+    "name": "Bạch tuộc hấp lá ổi",
+    "description": "Bạch tuộc hấp lá ổi là món hải sản dân dã đầy tinh tế, chinh phục thực khách nhờ độ giòn sần sật tự nhiên và hương thơm thảo mộc thanh mát. Những con bạch tuộc tươi rói được làm sạch kỹ lưỡng, tẩm ướp nhẹ nhàng cùng sả cây đập dập, gừng tươi thái sợi và phủ ngập những nắm lá ổi non xanh mướt. Khi hấp cách thủy chín tới, tinh dầu từ lá ổi thấm quyện giúp khử hoàn toàn mùi tanh, đồng thời tôn lên vị ngọt thanh đậm đà và kết cấu giòn sừn sựt đặc trưng của từng xúc tu. Thưởng thức nóng hổi, chấm đẫm muối ớt xanh hoặc nước mắm gừng cay nồng mang lại trải nghiệm tròn vị khó quên.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.5,
+      0.25,
+      0.75,
+      0.5,
+      0.25,
+      0.25,
+      0.25,
+      0.75,
+      0.5,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 947,
+    "name": "Mỳ Jolmyeon",
+    "description": "Mỳ Jolmyeon là món ăn thanh mát, kích thích vị giác cực đỉnh trên các bàn tiệc nướng Hàn Quốc, chinh phục thực khách nhờ sợi mì dai giòn sần sật độc đáo. Sợi mì làm từ bột mì và tinh bột khoai tây được luộc chín tới rồi xả ngay qua nước đá lạnh để giữ độ đàn hồi hoàn hảo. Phủ đầy bên trên là sắc màu rực rỡ của bắp cải thái sợi, cà rốt, dưa chuột giòn mát, giá đỗ và nửa quả trứng luộc béo bùi. Khi trộn đều cùng nước sốt tương ớt Gochujang chua cay ngọt hài hòa, từng sợi mì bóng bẩy đậm đà giúp giải ngấy đồ nướng vô cùng hiệu quả.",
+    "production_vector": [
+      0.5,
+      0.5,
+      0.5,
+      0.0,
+      0.5,
+      0.75,
+      0.75,
+      0.0,
+      0.25,
+      0.75,
+      0.5,
+      0.5
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 967,
+    "name": "Cơm cá basa kho tộ",
+    "description": "Cơm cá basa kho tộ mang hương vị mặn ngọt đậm đà, béo ngậy và thơm nồng mùi tiêu đen cùng hành lá phi quyến rũ. Từng khứa cá basa tươi mềm mịn, béo bùi quyện đều trong phần nước kho sóng sánh màu cánh gián từ nước mắm và đường thắng, ăn kèm cơm trắng dẻo thơm tạo nên bữa ăn dân dã, ấm bụng và cực kỳ đưa cơm.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.75,
+      0.0,
+      0.75,
+      0.25,
+      0.0,
+      0.0,
+      0.75,
+      0.25,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 986,
+    "name": "Nộm chân gà",
+    "description": "Nộm chân gà là món khai vị giải ngấy hoàn hảo với vị chua ngọt thanh mát, cay nhẹ và thơm lừng mùi rau răm, lạc rang giòn bùi. Những miếng chân gà giòn sần sật trộn đều cùng hành tây, cà rốt và dưa chuột tươi giòn quyện nước mắm trộn chuẩn vị, giúp kích thích vị giác đầu bữa tiệc.",
+    "production_vector": [
+      0.5,
+      0.5,
+      0.25,
+      0.0,
+      0.5,
+      0.25,
+      0.5,
+      0.0,
+      0.25,
+      0.75,
+      0.25,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 994,
+    "name": "Chả ốc Thượng Hải",
+    "description": "Chả ốc Thượng Hải mang hương vị đậm đà, thơm lừng mùi sả gừng và lá lốt quyện cùng độ giòn sần sật đặc trưng của thịt ốc tươi băm nhuyễn. Phần nhân chả mềm ngọt nhờ kết hợp hài hòa giữa ốc nhồi, giò sống béo bùi, mộc nhĩ giòn dai và tiêu đen cay nhẹ, chấm kèm nước mắm gừng tỏi ớt chua ngọt tạo nên sức hút khó cưỡng.",
+    "production_vector": [
+      0.5,
+      0.25,
+      0.5,
+      0.0,
+      0.75,
+      0.25,
+      0.0,
+      0.0,
+      0.5,
+      0.25,
+      0.75,
+      1.0
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 1010,
+    "name": "Soda Táo Xanh",
+    "description": "Soda táo xanh mang hương vị thanh mát, chua ngọt dịu nhẹ và sảng khoái tức thì với sắc xanh ngọc bắt mắt. Sự hòa quyện giữa vị gas sủi bọt tươi mát của soda, hương táo xanh thơm dịu tự nhiên cùng chút nước cốt chanh tươi và lá bạc hà the mát tạo nên thức uống giải nhiệt hoàn hảo, giúp cân bằng vị giác cực tốt khi dùng kèm các món chiên rán.",
+    "production_vector": [
+      0.5,
+      0.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.75,
+      0.0,
+      0.0,
+      0.75,
+      0.0,
+      0.5
+    ],
+    "production_model": "gpt-6-luna"
+  },
+  {
+    "dish_id": 1020,
+    "name": "Tôm Hùm Nướng Phô Mai",
+    "description": "Tôm hùm được cắt đôi, phủ phô mai rồi nướng đến khi phô mai tan và sém vàng. Vị ngọt của tôm hùm kết hợp với béo mặn của phô mai, thơm mùi nướng và đậm đà. Món này béo hơn bản hấp, ăn nóng sẽ ngon nhất.",
+    "production_vector": [
+      0.5,
+      0.0,
+      0.5,
+      0.0,
+      0.75,
+      0.0,
+      0.0,
+      0.0,
+      0.75,
+      0.25,
+      0.75,
+      0.75
+    ],
+    "production_model": "gpt-6-luna"
+  }
+]
