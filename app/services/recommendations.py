@@ -29,12 +29,15 @@ from app.models import (
     UserPreferenceVector,
 )
 from app.models.enums import DishVectorStatus
+from app.services.dish_vectors import dish_mean_vector
 from app.services.scoring import (
+    COMMUNITY_WILSON_PRIOR,
     Candidate,
     Params,
     ScoredCandidate,
     UserState,
     effective_m,
+    overall_like_rate,
     rank_candidates,
 )
 
@@ -75,13 +78,23 @@ async def recommend(
     if config is None:
         # /health reports the same problem; the backend falls back on any 5xx.
         raise RuntimeError("No active row in algorithm_configs; run the migrations")
-    params = Params(
-        k=float(config.params["k"]),
-        k_prime=float(config.params["k_prime"]),
-        z=float(config.params["z"]),
-        gamma=float(config.params["gamma"]),
-        conversation_m_min=int(config.params.get("conversation_m_min", 0)),
-    )
+    params = Params.from_config(config.params)
+    prior_rate = 0.5
+    if params.community == COMMUNITY_WILSON_PRIOR:
+        # p₀ of the "wilson_prior" community score: likes / votes over every dish (Design §3.3).
+        totals = (
+            await session.execute(
+                select(
+                    func.coalesce(func.sum(DishStats.like_count), 0),
+                    func.coalesce(func.sum(DishStats.dislike_count), 0),
+                )
+            )
+        ).one()
+        prior_rate = overall_like_rate(int(totals[0]), int(totals[1]))
+    # μ of the centered cosine (version 7); only users with a vector have an Explicit.
+    center = None
+    if params.centered and user_id is not None:
+        center = await dish_mean_vector(session)
 
     ordered_ids = list(dict.fromkeys(candidate_dish_ids))
     dishes = {
@@ -152,7 +165,7 @@ async def recommend(
             )
         )
 
-    ranked = rank_candidates(candidates, user, params)
+    ranked = rank_candidates(candidates, user, params, prior_rate, center)
     ranked_at = time.perf_counter()
     if user_id is None or user is None or not ranked:
         return RecommendationResult(None, config.config_version, ranked[:top_k], ignored)

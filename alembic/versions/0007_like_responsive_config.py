@@ -9,7 +9,8 @@ k′ = 3 (keeps coverage with the faster β_u) and γ = 0.05 (less pull towards 
 conversation floor of version 4 stays.
 
 Added inactive like 0003, 0005 and 0006. Switching to it must also recompute the stored Implicit
-scores with the new β_s: scripts/recompute_implicit.py --activate 5 does both in one transaction
+scores with the new β_s: scripts/rebuild_learned_state.py --activate 5 (named
+recompute_implicit.py when this migration was written) does both in one transaction
 (docs/runtime-behavior.md, "Algorithm configuration").
 
 Revision ID: 0007
@@ -70,7 +71,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     # If version 5 was switched on, version 4 takes over again. Its stored Implicit scores were
-    # computed with β_s = 20: run scripts/recompute_implicit.py afterwards to rebuild them with
+    # computed with β_s = 20: run scripts/rebuild_learned_state.py afterwards to rebuild them with
     # 0.03. Deleting the row fails while recommendation_logs or interaction_events refer to it.
     op.execute(
         "UPDATE recommendation.algorithm_configs SET is_active = false"

@@ -3,7 +3,7 @@
 With versions 1-4 (β_s = 0.03, k = 5) one like gives Implicit ≈ 0.515, below the Explicit of most
 candidates, so Personalized = (1 − α)·Explicit + α·Implicit pulled the liked dish down. Version 5
 changes coefficients only. The unit tests replay RECO-04 in memory with the production scoring;
-the database tests check the migration row and scripts/recompute_implicit.py.
+the database tests check the migration row and scripts/rebuild_learned_state.py.
 """
 
 import random
@@ -22,7 +22,7 @@ from app.services.scoring import (
     move_user_vector,
     rank_candidates,
 )
-from scripts.recompute_implicit import activate, recompute_implicit
+from scripts.rebuild_learned_state import activate, rebuild_learned_state
 
 
 @dataclass(frozen=True)
@@ -226,11 +226,16 @@ def _scores(db: Connection) -> dict[int, tuple[float, float]]:
     return {row.dish_id: (row.implicit_raw, row.implicit_score) for row in rows}
 
 
-def test_recompute_rebuilds_implicit_from_the_events_with_the_active_beta_s(db: Connection) -> None:
+def test_rebuild_recomputes_implicit_from_the_events_with_the_active_beta_s(db: Connection) -> None:
     _seed(db)
 
     activate(db, 5)
-    version, beta_s, updated = recompute_implicit(db)
+    result = rebuild_learned_state(db)
+    version, beta_s, updated = (
+        result.config_version,
+        result.learning.beta_s,
+        result.implicit_rows,
+    )
 
     assert (version, beta_s) == (5, 20)
     assert updated >= 3
@@ -241,5 +246,5 @@ def test_recompute_rebuilds_implicit_from_the_events_with_the_active_beta_s(db: 
 
     # Switching back gives the version 4 values again: the rebuild only depends on the events.
     activate(db, 4)
-    recompute_implicit(db)
+    rebuild_learned_state(db)
     assert _scores(db)[DISH_A] == pytest.approx((0.03, implicit_score(0.03)), rel=1e-5)

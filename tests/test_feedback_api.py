@@ -40,7 +40,7 @@ def _cleanup(engine: Engine) -> None:
 
 
 @pytest.fixture
-def client(migrated_engine: Engine, api_key: str) -> Iterator[TestClient]:
+def client(migrated_engine: Engine, api_key: str, config_1: None) -> Iterator[TestClient]:
     _cleanup(migrated_engine)
     with migrated_engine.begin() as connection:
         connection.execute(

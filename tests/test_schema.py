@@ -135,11 +135,11 @@ def test_cosine_distance_works_on_stored_vectors(db: Connection) -> None:
     db.execute(
         text(
             "INSERT INTO recommendation.dish_vectors (dish_id, vec, source_hash, status)"
-            f" VALUES (1, '{V12}', repeat('a', 64), 'ready')"
+            f" VALUES (1900001, '{V12}', repeat('a', 64), 'ready')"
         )
     )
 
     distance = db.scalar(
-        text(f"SELECT vec <=> '{V12}' FROM recommendation.dish_vectors WHERE dish_id = 1")
+        text(f"SELECT vec <=> '{V12}' FROM recommendation.dish_vectors WHERE dish_id = 1900001")
     )
     assert distance == pytest.approx(0)

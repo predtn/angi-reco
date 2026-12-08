@@ -11,12 +11,13 @@ import logging
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.ontology import ONTOLOGY_VERSION, OntologyError, vector_from_scores
 from app.models import DishVector
+from app.models._columns import ontology_vector
 from app.models.enums import DishVectorStatus
 from app.services.dish_scorer import DishScorer, ScoringError
 
@@ -27,6 +28,20 @@ MAX_ATTEMPTS = 5
 REGENERATION_INTERVAL_SECONDS = 5 * 60
 REGENERATION_BATCH_SIZE = 100
 _LAST_ERROR_MAX_LENGTH = 1000
+
+
+async def dish_mean_vector(session: AsyncSession) -> list[float] | None:
+    """μ, the mean of the ready vectors of active dishes (Design §3.2): where version 6 starts a
+    user without a vector, and the centre of version 7's cosine. Read when needed (pgvector's avg);
+    it moves little as dishes are added. None without a ready dish."""
+    mean = await session.scalar(
+        select(func.avg(DishVector.vec, type_=ontology_vector())).where(
+            DishVector.is_active,
+            DishVector.status == DishVectorStatus.READY,
+            DishVector.vec.is_not(None),
+        )
+    )
+    return None if mean is None else [float(value) for value in mean]
 
 
 class UpsertResult(StrEnum):
