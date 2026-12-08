@@ -116,6 +116,7 @@ Production is self-hosted with Docker Compose: one container with a single worke
 | Endpoints RECO-01..09 | `angi-backend/docs/ANGI_API_Design_Ver*.xlsx`, sheet "Reco API (nội bộ)" |
 | Tables and columns | `angi-backend/docs/ANGI_Data_Dictionary_Ver*.xlsx`, sheet "Recommendation" |
 | Runtime behavior | [docs/runtime-behavior.md](docs/runtime-behavior.md) |
+| Offline evaluation (LLM comparison, formula and parameters) | [evaluation/README.md](evaluation/README.md); report `../docs/Recommendation_Evaluation_Report_Ver2.0.docx` (Ver1.1: config 4) |
 | Migrations | [docs/migrations.md](docs/migrations.md) |
 | Deploy (self-hosted) | [docs/deploy.md](docs/deploy.md) |
 

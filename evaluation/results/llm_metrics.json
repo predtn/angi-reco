@@ -1,0 +1,144 @@
+{
+  "sample_size": 80,
+  "production_model": "gpt-6-luna",
+  "providers": {
+    "openai": {
+      "model": "gpt-6-luna",
+      "calls": 240,
+      "failures": 0,
+      "failure_rate": 0.0,
+      "errors": {},
+      "dishes_scored": 80,
+      "latency_p50_s": 2.129,
+      "latency_p95_s": 2.761949999999999,
+      "mean_input_tokens": 875.1,
+      "mean_output_tokens": 191.09583333333333,
+      "price_per_1m": null,
+      "cost_per_dish_usd": null,
+      "cost_per_1000_dishes_usd": null,
+      "stability": {
+        "dishes_with_repeats": 80,
+        "mean_std": 0.018045954311531682,
+        "per_dim_std": {
+          "sweet": 0.022097086912079605,
+          "sour": 0.016204530402191712,
+          "salty": 0.01473139127471974,
+          "bitter": 0.011785113019775794,
+          "umami": 0.016204530402191712,
+          "spicy": 0.017677669529663688,
+          "cooling": 0.020623947784607632,
+          "astringent": 0.008838834764831844,
+          "fatty": 0.023570226039551577,
+          "fresh": 0.033882199931855386,
+          "rich": 0.01915080865713566,
+          "aromatic": 0.011785113019775794
+        },
+        "identical_vector_rate": 0.1875,
+        "mean_pairwise_cosine": 0.9853806997767783
+      },
+      "vs_production": {
+        "n": 80,
+        "mae": 0.02421875,
+        "within_0_25": 0.9989583333333333,
+        "mean_spearman": 0.9049803649002793,
+        "mean_cosine": 0.9861271547543572,
+        "per_dim": {
+          "sweet": {
+            "mae": 0.01875,
+            "spearman": 0.8848594138303529
+          },
+          "sour": {
+            "mae": 0.01875,
+            "spearman": 0.9750465078648116
+          },
+          "salty": {
+            "mae": 0.03125,
+            "spearman": 0.8575618269813712
+          },
+          "bitter": {
+            "mae": 0.015625,
+            "spearman": 0.7638915579057712
+          },
+          "umami": {
+            "mae": 0.03125,
+            "spearman": 0.8974026675790707
+          },
+          "spicy": {
+            "mae": 0.025,
+            "spearman": 0.9511246018271232
+          },
+          "cooling": {
+            "mae": 0.025,
+            "spearman": 0.938553640705499
+          },
+          "astringent": {
+            "mae": 0.003125,
+            "spearman": 0.9379547490578796
+          },
+          "fatty": {
+            "mae": 0.03125,
+            "spearman": 0.9339519262234495
+          },
+          "fresh": {
+            "mae": 0.046875,
+            "spearman": 0.8722301841447662
+          },
+          "rich": {
+            "mae": 0.025,
+            "spearman": 0.939706172223471
+          },
+          "aromatic": {
+            "mae": 0.01875,
+            "spearman": 0.9074811304597851
+          }
+        }
+      },
+      "vs_gold": null,
+      "keyword_checks": [
+        {
+          "rule": "cay/ớt/sa tế → spicy ≥ 0.25",
+          "n": 29,
+          "pass_rate": 0.9310344827586207
+        },
+        {
+          "rule": "tên có 'chua' → sour ≥ 0.5",
+          "n": 0,
+          "pass_rate": null
+        },
+        {
+          "rule": "tên có chiên/rán → fatty ≥ 0.5",
+          "n": 5,
+          "pass_rate": 1.0
+        },
+        {
+          "rule": "tên có nướng → aromatic ≥ 0.5",
+          "n": 7,
+          "pass_rate": 1.0
+        },
+        {
+          "rule": "tên có gỏi/nộm → fresh ≥ 0.5",
+          "n": 1,
+          "pass_rate": 1.0
+        },
+        {
+          "rule": "tên có chè/kem/flan/sinh tố → sweet ≥ 0.75",
+          "n": 1,
+          "pass_rate": 0.0
+        }
+      ]
+    }
+  },
+  "not_run": {
+    "gemini": "EVAL_GEMINI_API_KEY / EVAL_GEMINI_MODEL not set",
+    "claude": "EVAL_ANTHROPIC_API_KEY (or ANTHROPIC_API_KEY) not set"
+  },
+  "pairwise": {},
+  "gold": {
+    "annotators": []
+  },
+  "downstream": {
+    "n_dishes": 80,
+    "reference": "openai",
+    "overlap_at_10": {}
+  }
+}

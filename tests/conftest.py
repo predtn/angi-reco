@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Connection, Engine, create_engine
+from sqlalchemy import Connection, Engine, create_engine, text
 from sqlalchemy.exc import OperationalError
 
 # Settings are read when app.main is imported, so the defaults must exist before any test
@@ -57,6 +57,38 @@ def db(migrated_engine: Engine) -> Iterator[Connection]:
             yield connection
         finally:
             transaction.rollback()
+
+
+def set_active_config(engine: Engine, version: int) -> None:
+    """Switches the active config_version. The unique index on is_active is checked row by row:
+    everything off first, then one on."""
+    with engine.begin() as connection:
+        connection.execute(
+            text("UPDATE recommendation.algorithm_configs SET is_active = false WHERE is_active")
+        )
+        connection.execute(
+            text(
+                "UPDATE recommendation.algorithm_configs SET is_active = true"
+                " WHERE config_version = :v"
+            ),
+            {"v": version},
+        )
+
+
+@pytest.fixture
+def config_1(migrated_engine: Engine) -> Iterator[None]:
+    """config_version 1 is active during the test, whatever the database runs; the version active
+    before comes back afterwards. For tests that check the numbers of the Design Ver1.x formulas
+    (β_u = β_s = 0.03, convex mix, plain Wilson); the later versions have their own tests."""
+    with migrated_engine.connect() as connection:
+        active = connection.execute(
+            text("SELECT config_version FROM recommendation.algorithm_configs WHERE is_active")
+        ).scalar_one()
+    set_active_config(migrated_engine, 1)
+    try:
+        yield
+    finally:
+        set_active_config(migrated_engine, active)
 
 
 @pytest.fixture(autouse=True)

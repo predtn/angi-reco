@@ -37,6 +37,23 @@ no floor; version 4 keeps both. Switching is the same separate step as for versi
 
 Adds `algorithm_configs` version 5 (version 4 with `beta_u = 0.1`, `beta_s = 20`, `k = 1`,
 `k_prime = 3`, `gamma = 0.05`) inactive. No schema change. Switch with
-`scripts/recompute_implicit.py --activate 5`, which also rebuilds the stored Implicit scores with
-the new β_s ([runtime behavior](runtime-behavior.md#algorithm-configuration)). After a downgrade,
-run the script again so the scores use β_s = 0.03.
+`scripts/rebuild_learned_state.py --activate 5` (named `recompute_implicit.py` until migration
+0008), which also rebuilds the stored Implicit scores with the new β_s
+([runtime behavior](runtime-behavior.md#algorithm-configuration)). After a downgrade, run the
+script again so the scores use β_s = 0.03.
+
+## Config 6: additive Implicit, Wilson with virtual votes (migration 0008)
+
+Adds `algorithm_configs` version 6 (Design Ver2.0) inactive. No schema change: the new formula
+options are keys of `params`, read with defaults that keep versions 1–5 as they were. Switch with
+`scripts/rebuild_learned_state.py --activate 6`, which also rebuilds Implicit and the user vectors
+from `interaction_events` with the new rules. After a downgrade, run the script again for
+version 5.
+
+## Config 7: Explicit from the centered cosine (migration 0009)
+
+Adds `algorithm_configs` version 7 (version 6 with `explicit_norm = centered_minmax_cosine`)
+inactive. No schema change. It learns like version 6, so switching between 6 and 7 needs no
+rebuild; `scripts/rebuild_learned_state.py --activate 7` switches it
+([runtime behavior](runtime-behavior.md#algorithm-configuration)). A downgrade gives the active
+flag back to version 6.

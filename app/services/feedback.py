@@ -26,7 +26,13 @@ from app.models import (
 )
 from app.models.enums import DishVectorStatus, FeedbackType
 from app.schemas.feedback import FeedbackResult
-from app.services.scoring import implicit_score, move_user_vector
+from app.services.dish_vectors import dish_mean_vector
+from app.services.scoring import (
+    START_DISH_MEAN,
+    LearningParams,
+    implicit_score,
+    move_user_vector,
+)
 
 # A pending vector is generated right after RECO-01 and retried every 5 minutes (Design §2.4).
 RETRY_AFTER_SECONDS = 60
@@ -72,8 +78,8 @@ async def apply_feedback(
     if config is None:
         # A 5xx: the worker retries, and /health reports the same problem.
         raise RuntimeError("No active row in algorithm_configs; run the migrations")
-    beta_u = float(config.params["beta_u"])
-    beta_s = float(config.params["beta_s"])
+    learning = LearningParams.from_config(config.params)
+    beta_s = learning.beta_s
     w = 1 if event_type == FeedbackType.LIKE else -1
 
     # The user's row is the lock that serializes every update of this user (vector, counters).
@@ -123,7 +129,12 @@ async def apply_feedback(
         score.last_feedback = w
         score.last_feedback_at = occurred_at
 
-    user.vec = move_user_vector(user.vec, dish_vector, beta_u, w)
+    start = None
+    if user.vec is None and learning.user_vector_start == START_DISH_MEAN:
+        start = await dish_mean_vector(session)
+    user.vec = move_user_vector(
+        user.vec, dish_vector, learning.beta_u, w, start=start, clip=learning.clip_user_vector
+    )
     user.feedback_count += 1
 
     if is_latest and previous_vote != w:
