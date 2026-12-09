@@ -21,6 +21,7 @@ from app.services.scoring import (
     mean_vector,
     rank_candidates,
 )
+from tests.conftest import set_active_config
 from tests.test_config_6 import VERSION_6_PARAMS, wrong_way
 
 VERSION_7_PARAMS = {**VERSION_6_PARAMS, "explicit_norm": NORM_CENTERED_MINMAX}
@@ -201,3 +202,25 @@ def test_recommendations_use_the_cosine_around_the_mean_of_active_dishes(
     user = [float(value) for value in str(USER).strip("[]").split(",")]
     for dish_id, vector in ((SOUP, NOODLE_SOUP), (RICE, RICE_PLATE), (DESSERT_ID, DESSERT)):
         assert logged[dish_id] == pytest.approx(centered_cosine(user, vector, center), abs=1e-4)
+
+
+def test_preferences_give_the_mean_dish_vector_while_version_seven_is_active(
+    client: TestClient, migrated_engine: Engine
+) -> None:
+    """The backend builds conversation vectors around μ (Conversation_Preferences_Ver1.0.md)."""
+    body = client.get(f"/users/{USER_ID}/preferences").json()
+    with migrated_engine.connect() as connection:
+        mean = connection.execute(
+            text(
+                "SELECT avg(vec)::text FROM recommendation.dish_vectors"
+                " WHERE is_active AND status = 'ready' AND vec IS NOT NULL"
+            )
+        ).scalar_one()
+    assert body["center"] == pytest.approx(
+        [float(part) for part in mean.strip("[]").split(",")], abs=1e-6
+    )
+    assert body["vec"] == pytest.approx(USER, abs=1e-6)
+
+    # Plain cosine (version 6): no centre, the backend keeps its current vector.
+    set_active_config(migrated_engine, 6)
+    assert client.get(f"/users/{USER_ID}/preferences").json()["center"] is None
