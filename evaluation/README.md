@@ -26,7 +26,7 @@ python -m evaluation.report_xlsx
 
 | Script | What it measures |
 |---|---|
-| `dish_vector_quality.py` | Part A: dish vectors of the production model with the production prompt and schema: invalid answers, latency, tokens (and cost with a price), stability over repeats, agreement with the stored vectors, keyword sanity checks, and gold labels when the team has filled them. |
+| `dish_vector_quality.py` | Part A: dish vectors of the production model with the production prompt and schema: invalid answers, latency, tokens (and cost with a price), stability over repeats, agreement with the stored vectors, keyword sanity checks, and agreement with the reference labels in `data/gold/`. |
 | `simulate.py` | Part B: simulated users with a known taste. Around config 6: baselines, the A/B/C ablation (community only, + Personalized, + UCB), one-at-a-time sweeps of β_u, β_s, k, k′, z, a and γ, the world sensitivity, and the conversation m floor. Design Ver2.0: configs 4–7 with their own formulas (additive mix, virtual votes, user vector from the mean dish, centered cosine), the direction of a first like / dislike, p₀ and the share of user vectors outside [0, 1], config 7 against 6 in worlds whose true taste is another similarity (centered cosine, Euclidean distance), and new dishes (5% of the dishes enter the candidates only from session 5: how often each version shows them). Before it runs, it checks itself against `app.services.scoring` for configs 1 and 5–7. |
 | `replay.py` | It replays the real like/dislike events in time order and reports the AUC of each variant, configs 4–7 included, on the later half. |
 | `live_check.py` | It reads what reco actually learned for the virtual users of `scripts/seed_virtual_users.py` and compares it with their known taste: whether user vectors order the dishes like the true taste, and the NDCG@10 of each variant ranked by `rank_candidates`, configs 4–7 with their params from `algorithm_configs`, p₀ and the mean dish vector. The tag check (not based on vectors): after 5 likes on dishes of one tag of `core.dish_tags`, the share of that tag in each version's top 20. The Agent check: stated tastes turned into the request vector by `backend_apply`, a port of the backend's `AgentTasteOntology.Apply` (keep it in step), ranked with the conversation floor; share of the top 20 with that taste. The share of each user's top 10 they already liked, and the like-rate of real users' feedback on recommended dishes per config_version. |
@@ -46,6 +46,8 @@ The simulated and the virtual users like dishes by the plain cosine of their hid
 
 Copy `data/gold/_template.csv` to `data/gold/<annotator>.csv` (one file per person) and score the 12 dimensions on the scale 0, 0.25, 0.5, 0.75, 1.
 `metrics` uses the dishes that every annotator labelled. It reports agreement between annotators and the MAE and Spearman of the model against the mean label.
+
+`data/gold/claude_opus_5_5.csv` holds reference labels made by Claude Opus 5.5 from the name and description only, without the gpt-6-luna vectors. It is a second model, not a person: `findings.MODEL_ANNOTATORS` marks it, and the report says so. A team member's file is averaged in on the next run.
 
 ## Virtual users (test data)
 

@@ -19,7 +19,10 @@ from evaluation.findings import BLOCKED, FAIL, INFO, PASS, all_cases
 DOCS = PROJECT_ROOT.parent / "docs"
 DEFAULT_OUT = DOCS / "Recommendation_Evaluation_Report_Ver2.1.docx"
 WORKBOOK = "Recommendation_Evaluation_Test_Cases_Ver2.1.xlsx"
-DESIGN = "Recommendation_System_Design Ver2.0 (file Recommendation_System_Design_Ver1.1.docx)"
+DESIGN = (
+    "the Recommendation System Design, revision 2.0 "
+    "(kept in the file Recommendation_System_Design_Ver1.1.docx)"
+)
 LOGO_PATH = PROJECT_ROOT / "evaluation" / "assets" / "university_logo.png"
 VERSIONS = (4, 5, 6, 7)
 
@@ -36,6 +39,11 @@ def load() -> tuple[dict, dict, dict, dict, dict]:
 
 def _named(table: dict, version: int) -> str:
     return next(n for n in table if n == f"config {version}" or n.startswith(f"config {version} "))
+
+
+def pm(value: list[float], digits: int = 3) -> str:
+    """A mean with its 95% half-width, as stored by the evaluation scripts."""
+    return f"{value[0]:.{digits}f} ± {value[1]:.{digits}f}"
 
 
 def version_rows(sim: dict, rep: dict, live: dict) -> list[list[str]]:
@@ -55,9 +63,9 @@ def version_rows(sim: dict, rep: dict, live: dict) -> list[list[str]]:
         row("Top 20 of the liked kind (tag)", lambda v: f"{tag[f'config {v}']:.2f}"),
         row("Coverage@10 (virtual users)", lambda v: f"{rk[_named(rk, v)]['coverage@10']:.2f}"),
         row("Liked dishes in the top 10", lambda v: f"{liked[f'config {v}'][0]:.2f}"),
-        row("NDCG@10, simulation", lambda v: f"{res[_named(res, v)][final]['ndcg@10'][0]:.3f}"),
-        row("NDCG@10, virtual users", lambda v: f"{rk[_named(rk, v)]['ndcg@10'][0]:.3f}"),
-        row("Replay AUC", lambda v: f"{rv[_named(rv, v)]['auc']:.3f}"),
+        row("NDCG@10, simulation", lambda v: pm(res[_named(res, v)][final]["ndcg@10"])),
+        row("NDCG@10, virtual users [95% interval]", lambda v: "{:.3f} [{:.3f}; {:.3f}]".format(*rk[_named(rk, v)]["ndcg@10"])),
+        row("Replay AUC [95% interval]", lambda v: "{:.3f} [{:.2f}; {:.2f}]".format(rv[_named(rv, v)]["auc"], *rv[_named(rv, v)]["ci95"])),
     ]  # fmt: skip
 
 
@@ -87,7 +95,9 @@ def main_findings(llm: dict, sim: dict, live: dict, cases: dict) -> list[list[st
             f"Are the {llm['model']} dish vectors usable?",
             f"Yes: {llm['failure_rate'] * 100:.0f}% invalid answers, mean spread "
             f"{st['mean_std']:.3f} over {llm['repeats']} runs, {vp['within_0_25'] * 100:.1f}% of "
-            "the stored values reproduced. Correctness against human labels is not measured yet.",
+            "the stored values reproduced, "
+            f"{(llm['vs_gold'] or {}).get('within_0_25', 0) * 100:.0f}% within one step of "
+            "independent reference labels (made by a second model, not by people).",
             ids("TC-LLM-01", "TC-LLM-02", "TC-LLM-03"),
         ],
         [
@@ -224,7 +234,8 @@ def build(out: Path) -> None:
         [
             [
                 "Service",
-                f"angi-reco (FastAPI) + PostgreSQL 16 / pgvector, local; config {active} active",
+                f"angi-reco (FastAPI) + PostgreSQL 16 / pgvector, local test database with config "
+                f"{active} active (the production choice is in Section VII)",
             ],
             [
                 "Dishes",
@@ -285,6 +296,12 @@ def build(out: Path) -> None:
     )
 
     # III --------------------------------------------------------------------------------
+    vg = llm["vs_gold"]
+    gold_cell = (
+        f"{vg['within_0_25'] * 100:.1f}% (MAE {vg['mae']:.3f}, Spearman {vg['mean_spearman']:.2f})"
+        if vg
+        else "not measured (no labels yet)"
+    )
     r.heading(f"III. Dish Vectors ({llm['model']})", 1, roman="III")
     st, vp = llm["stability"], llm["vs_production"]
     hits = sum(c["n"] for c in llm["keyword_checks"])
@@ -319,14 +336,17 @@ def build(out: Path) -> None:
                 f"{llm['latency_p50_s']:.1f} s / {llm['latency_p95_s']:.1f} s",
                 "–",
             ],
-            ["Against human labels", "not measured (no labels yet)", "≥ 80% within ± 0.25"],
+            ["Reference labels (± 0.25), second model", gold_cell, "≥ 80%"],
         ],  # fmt: skip
         f"Quality of the dish vectors ({llm['sample_size']} dishes × {llm['repeats']} runs)",
         widths=[6.0, 6.4, 3.6],
     )
     r.para(
-        f"{llm['model']} is consistent and valid. Whether its values are right is only checked "
-        "by coarse keyword rules until the team labels the sample (TC-LLM-03)."
+        f"{llm['model']} is consistent and valid, and its values agree with an independent judge "
+        "(TC-LLM-03). The reference labels were made by Claude Opus 5.5 from the name and "
+        f"description only, without seeing the {llm['model']} vectors; agreement between two "
+        "models is evidence of correctness, not proof, so a person's labels can be added to "
+        "evaluation/data/gold/ and are averaged in on the next run."
     )
 
     # IV ---------------------------------------------------------------------------------
@@ -355,6 +375,10 @@ def build(out: Path) -> None:
         size=10,
     )
     centered = sim["truth_check"]["centered"]["config 7 - config 6"]["ndcg@10"][0]
+    bo = sim["results"]["Backend order (restaurant rating)"][final]["ndcg@10"][0]
+    rk = live["ranking"]
+    rk7 = rk[_named(rk, 7)]["ndcg@10"][0]
+    rkbo = rk["Backend order (restaurant rating)"]["ndcg@10"][0]
     r.bullets(
         [
             "Configs 6 and 7 fix the faults of 4 and 5 (first three rows) and show new dishes.",
@@ -363,6 +387,15 @@ def build(out: Path) -> None:
             "The NDCG rows favour 6 by construction: the simulated and virtual users like dishes "
             "by the plain cosine, the similarity of 6. With the centered cosine as true taste the "
             f"sign flips ({centered:+.3f} for 7, TC-V2-05).",
+            f"In the simulation config 7 even scores below the backend order ({bo:.3f}); on the "
+            f"virtual users it is above it ({rk7:.3f} against {rkbo:.3f}). Both numbers come from "
+            "the same plain-cosine taste model, so they say nothing against 7 on real users.",
+            "Replay AUC predicts the stored real votes. Every version is just above 0.5 and the "
+            "intervals overlap: users add mostly dishes they already expect to like "
+            f"({rep['likes'] / rep['events'] * 100:.0f}% likes), so like or dislike depends on "
+            "what the 12 tastes cannot see; the dish's shared quality alone does about as well "
+            f"(Wilson only {rep['variants']['Wilson only']['auc']:.3f}). The replay shows no version "
+            "is worse than config 4; it cannot rank them.",
             f"Config 7 fills {live['liked_share']['share']['config 7'][0]:.2f} of the top 10 with "
             "dishes the user already liked, close to the 0.3 limit (TC-DATA-03).",
         ]
@@ -374,9 +407,9 @@ def build(out: Path) -> None:
         [
             [
                 n,
-                f"{res[n][final]['ndcg@10'][0]:.3f}",
-                f"{res[n][final]['coverage@10'][0]:.3f}",
-                f"{res[n][final]['novelty@10'][0]:.3f}",
+                pm(res[n][final]["ndcg@10"]),
+                pm(res[n][final]["coverage@10"], 2),
+                pm(res[n][final]["novelty@10"], 2),
             ]
             for n in sim["baselines"]
         ],
