@@ -26,6 +26,10 @@ class TestCase:
     notes: list[str] = field(default_factory=list)
 
 
+# Gold files written by a model, not a person (file stem -> display name).
+MODEL_ANNOTATORS = {"claude_opus_5_5": "Claude Opus 5.5 (Anthropic)"}
+
+
 def sig(value: list[float]) -> int:
     """+1 / −1 when a (mean, half-width) interval lies above / below 0, else 0."""
     mean, ci = value
@@ -117,24 +121,48 @@ def llm_cases(llm: dict) -> list[TestCase]:
             PASS if vp.get("n") and vp["within_0_25"] >= 0.95 else FAIL,
         )
     )
-    if llm["gold"].get("annotators"):
+    gold = llm["gold"]
+    names = gold.get("annotators", [])
+    models = [n for n in names if n in MODEL_ANNOTATORS]
+    notes: list[str] = []
+    if names:
         vg = llm["vs_gold"]
-        result = f"MAE {vg['mae']:.3f}; {pct(vg['within_0_25'])} within one step."
+        dims = sorted(vg["per_dim"].items(), key=lambda kv: kv[1]["spearman"])
+        result = (
+            f"{gold['n_dishes']} dishes labelled by "
+            + ", ".join(MODEL_ANNOTATORS.get(n, n) for n in names)
+            + f". MAE {vg['mae']:.3f}; {pct(vg['within_0_25'])} within one step; mean "
+            f"Spearman per dimension {vg['mean_spearman']:.2f}; cosine {vg['mean_cosine']:.3f}. "
+            "Weakest dimensions: "
+            + ", ".join(f"{d} ({m['spearman']:.2f})" for d, m in dims[:2])
+            + "."
+        )
         status = PASS if vg["within_0_25"] >= 0.8 else FAIL
+        if models:
+            notes.append(
+                "The reference labels come from "
+                + ", ".join(MODEL_ANNOTATORS[n] for n in models)
+                + ", a second model of another provider, labelling from the name and "
+                "description only, without seeing the gpt-6-luna vectors. It measures "
+                "agreement with an independent judge, not with people; a team member's file "
+                "in evaluation/data/gold/ is averaged in automatically."
+            )
     else:
-        result = "No gold labels yet (evaluation/data/gold/<annotator>.csv)."
+        result = "No reference labels yet (evaluation/data/gold/<annotator>.csv)."
         status = BLOCKED
     cases.append(
         TestCase(
             "TC-LLM-03",
-            "Accuracy against human labels",
+            "Accuracy against independent reference labels",
             "Measure how correct the vectors are, not only how stable.",
             data,
-            "2–3 team members label the dishes independently on the same scale; compare the "
-            "model with the mean label (MAE, Spearman per dimension).",
+            "An independent annotator labels the dishes on the same scale from the name and "
+            "description only; compare the model with the mean label (MAE, Spearman per "
+            "dimension).",
             "At least 80% of the values within one step of the mean label.",
             result,
             status,
+            notes,
         )
     )
     return cases
@@ -728,8 +756,8 @@ def recommendations(sim: dict, live: dict) -> list[str]:
         "find them repetitive, cap the liked dishes in the top 10 or raise k.",
         "Report impressions from the app (IMP-01 → RECO-06): until then UCB is measured only in "
         f"simulation (total_shown = {live['pipeline']['total_shown_virtual']:g}).",
-        "Label the 80 sample dishes (2–3 team members) to measure the correctness of the dish "
-        "vectors (TC-LLM-03).",
+        "Have one team member label part of the 80 sample dishes (evaluation/data/gold/) to "
+        "confirm the model-made reference labels of TC-LLM-03 with a person.",
     ]
 
 
@@ -739,8 +767,9 @@ LIMITATIONS = [
     "agreement with Part B is expected, not independent evidence.",
     "The world parameters (shared-quality weight 0.5, noise, feedback probability 0.2, survey "
     "share) are the team's choices. The Parameter sweeps sheet shows which conclusions depend on them.",
-    "Part A covers the production model gpt-6-luna only, on 80 dishes, without gold labels yet; "
-    "the keyword rules only catch coarse errors.",
+    "Part A covers the production model gpt-6-luna only, on 80 dishes. Its reference labels "
+    "(TC-LLM-03) were made by a second model (Claude Opus 5.5), not by people: two models can "
+    "share the same blind spots, so the agreement is an upper bound on correctness.",
     "No impressions are stored yet, so UCB and novelty are measured only in simulation.",
     "The true taste of the simulated and virtual users is built on the plain cosine, which is the "
     "similarity of configs 1–6: any version that changes the similarity (config 7) is scored "
@@ -777,8 +806,8 @@ def conclusion(cases: list[TestCase]) -> list[str]:
         out.append(
             "Blocked: "
             + ", ".join(blocked)
-            + " (no gold labels and no real-user votes yet). The scripts are ready to run once "
-            "they exist."
+            + " (the data they need does not exist yet). The scripts are ready to run once "
+            "it does."
         )
     return out
 
