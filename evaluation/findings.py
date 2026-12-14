@@ -10,10 +10,7 @@ from typing import Any
 
 from app.services.scoring import wilson_with_prior
 
-LABEL = {"openai": "OpenAI", "gemini": "Gemini", "claude": "Claude"}
 PASS, FAIL, BLOCKED, INFO = "Pass", "Fail", "Blocked", "Info"
-WILSON_LIVE = "Wilson only (guest ranking)"
-KPRIME10 = "k' = 10"
 
 
 @dataclass
@@ -57,150 +54,85 @@ def pct(x: float) -> str:
 
 
 def llm_cases(llm: dict) -> list[TestCase]:
-    providers = llm["providers"]
-    ran = ", ".join(f"{LABEL.get(k, k)} ({p['model']})" for k, p in providers.items())
+    model = llm["model"]
     data = (
         f"{llm['sample_size']} dishes with distinct names, fixed random sample (seed 42); "
-        "3 independent generations per dish and model."
+        f"{llm['repeats']} independent generations per dish by {model}, the production model."
     )
-    cases = []
-
-    fails = {k: p["failure_rate"] for k, p in providers.items()}
-    cases.append(
+    st = llm["stability"]
+    hits = sum(c["n"] for c in llm["keyword_checks"])
+    passed = sum(c["n"] * (c["pass_rate"] or 0) for c in llm["keyword_checks"])
+    keyword = passed / hits if hits else None
+    notes = [
+        f"{c['rule']}: {pct(c['pass_rate'])} (n = {c['n']}); with so few dishes, check them by "
+        "hand: the rule may be too coarse."
+        for c in llm["keyword_checks"]
+        if c["n"] and c["pass_rate"] is not None and c["pass_rate"] < 0.8
+    ]
+    top3 = sorted(st["per_dim_std"].items(), key=lambda kv: -kv[1])[:3]
+    notes.append(
+        f"Only {pct(st['identical_vector_rate'])} of the dishes get the same vector three times: "
+        "the model often moves one step (0.25) on some dimension. Least stable: "
+        + ", ".join(f"{d} ({v:.3f})" for d, v in top3)
+        + "."
+    )
+    ok = (
+        llm["failure_rate"] <= 0.01
+        and st["mean_std"] <= 0.05
+        and st["mean_pairwise_cosine"] >= 0.95
+        and keyword is not None
+        and keyword >= 0.8
+    )
+    cases = [
         TestCase(
             "TC-LLM-01",
-            "Structured output validity",
-            "The model always returns a vector the service accepts.",
+            "Dish vector input quality",
+            f"{model} always returns a vector the service accepts, (almost) the same one every "
+            "time, and one that agrees with what the dish name plainly says.",
             data,
             "Score every dish with the production prompt and strict JSON schema; validate each "
-            "answer with vector_from_scores (12 known keys, values in [0, 1], not all zero).",
-            "Failure rate ≤ 1% for every model run.",
-            "; ".join(
-                f"{LABEL.get(k, k)}: {providers[k]['calls']} calls, {pct(v)} failed"
-                for k, v in fails.items()
-            ),
-            PASS if fails and all(v <= 0.01 for v in fails.values()) else FAIL,
+            "answer with vector_from_scores; per dimension, the standard deviation over the "
+            "repeats and the cosine between them; keyword rules on the name and description, e.g. "
+            "'cay / ớt / sa tế' needs spicy ≥ 0.25.",
+            "Failure rate ≤ 1%; mean standard deviation ≤ 0.05 and mean pairwise cosine ≥ 0.95; "
+            "keyword pass rate ≥ 80%.",
+            f"{llm['calls']} calls, {pct(llm['failure_rate'])} failed; mean std "
+            f"{st['mean_std']:.3f}; pairwise cosine {st['mean_pairwise_cosine']:.4f}; keyword "
+            f"rules {'–' if keyword is None else pct(keyword)}.",
+            PASS if ok else FAIL,
+            notes,
         )
-    )
-
-    st = {k: p["stability"] for k, p in providers.items()}
-    ok = all(s["mean_std"] <= 0.05 and s["mean_pairwise_cosine"] >= 0.95 for s in st.values())
-    notes = []
-    for k, s in st.items():
-        top3 = sorted(s["per_dim_std"].items(), key=lambda kv: -kv[1])[:3]
-        notes.append(
-            f"{LABEL.get(k, k)}: only {pct(s['identical_vector_rate'])} of the dishes get the same "
-            "vector three times, so the model often moves one step (0.25) on some dimension. The "
-            "least stable dimensions are "
-            + ", ".join(f"{d} ({v:.3f})" for d, v in top3)
-            + "; they deserve the most care when the gold labels are made."
-        )
+    ]
+    vp = llm["vs_production"]
     cases.append(
         TestCase(
             "TC-LLM-02",
-            "Stability across repeated generations",
-            "The same dish gets (almost) the same vector every time it is generated.",
+            "Reproducibility of the stored vectors",
+            "Regenerating a dish gives back the vector stored in production.",
             data,
-            "Generate each dish 3 times; per dimension, the standard deviation over the 3 runs; "
-            "cosine between every pair of runs.",
-            "Mean standard deviation ≤ 0.05 and mean pairwise cosine ≥ 0.95.",
-            "; ".join(
-                f"{LABEL.get(k, k)}: mean std {s['mean_std']:.3f}, pairwise cosine "
-                f"{s['mean_pairwise_cosine']:.4f}"
-                for k, s in st.items()
-            ),
-            PASS if st and ok else FAIL,
-            notes,
+            "Compare the first generation with recommendation.dish_vectors.",
+            "At least 95% of the values within one step (0.25) of the stored value.",
+            f"MAE {vp['mae']:.3f}; {pct(vp['within_0_25'])} within one step; mean Spearman per "
+            f"dimension {vp['mean_spearman']:.2f}.",
+            PASS if vp.get("n") and vp["within_0_25"] >= 0.95 else FAIL,
         )
     )
-
-    vp = {k: p["vs_production"] for k, p in providers.items() if p["vs_production"].get("n")}
+    if llm["gold"].get("annotators"):
+        vg = llm["vs_gold"]
+        result = f"MAE {vg['mae']:.3f}; {pct(vg['within_0_25'])} within one step."
+        status = PASS if vg["within_0_25"] >= 0.8 else FAIL
+    else:
+        result = "No gold labels yet (evaluation/data/gold/<annotator>.csv)."
+        status = BLOCKED
     cases.append(
         TestCase(
             "TC-LLM-03",
-            "Reproducibility of the stored vectors",
-            "Regenerating a dish gives back the vector stored in production.",
-            data + f" Stored vectors were generated by {llm['production_model']}.",
-            "Compare the first generation of each model with recommendation.dish_vectors.",
-            "At least 95% of the values within one step (0.25) of the stored value.",
-            "; ".join(
-                f"{LABEL.get(k, k)}: MAE {v['mae']:.3f}, {pct(v['within_0_25'])} within one "
-                f"step, mean Spearman per dimension {v['mean_spearman']:.2f}"
-                for k, v in vp.items()
-            )
-            or "No model run.",
-            PASS if vp and all(v["within_0_25"] >= 0.95 for v in vp.values()) else FAIL,
-        )
-    )
-
-    kw_notes, rates = [], {}
-    for k, p in providers.items():
-        hits = sum(c["n"] for c in p["keyword_checks"])
-        passed = sum(c["n"] * (c["pass_rate"] or 0) for c in p["keyword_checks"])
-        rates[k] = passed / hits if hits else None
-        for c in p["keyword_checks"]:
-            if c["n"] and c["pass_rate"] is not None and c["pass_rate"] < 0.8:
-                kw_notes.append(
-                    f"{LABEL.get(k, k)}, rule '{c['rule']}': {pct(c['pass_rate'])} (n = {c['n']}). "
-                    "With so few dishes, check them by hand: the rule may be too coarse."
-                )
-    cases.append(
-        TestCase(
-            "TC-LLM-04",
-            "Keyword sanity checks",
-            "Vectors agree with what the dish name and description plainly say.",
-            data,
-            "Rules on the name and description, e.g. a dish mentioning 'cay / ớt / sa tế' must "
-            "have spicy ≥ 0.25 and a name with 'chiên / rán' must have fatty ≥ 0.5 (Table IV - 3).",
-            "Pooled pass rate ≥ 80% over all matched dishes.",
-            "; ".join(f"{LABEL.get(k, k)}: {pct(v)}" for k, v in rates.items() if v is not None),
-            PASS if rates and all(v is not None and v >= 0.8 for v in rates.values()) else FAIL,
-            kw_notes,
-        )
-    )
-
-    if len(providers) >= 2:
-        best = min(providers.items(), key=lambda kv: kv[1]["stability"]["mean_std"])
-        result = (
-            f"Most stable: {LABEL.get(best[0], best[0])}. Agreement between models in Table IV - 4."
-        )
-        status = INFO
-    else:
-        missing = ", ".join(LABEL.get(k, k) for k in llm["not_run"])
-        result = f"Only {ran} was run. Not run: {missing} (no API key configured)."
-        status = BLOCKED
-    cases.append(
-        TestCase(
-            "TC-LLM-05",
-            "Comparison of OpenAI, Gemini and Claude",
-            "Choose the model with the best quality, stability and cost balance.",
-            data,
-            "Run TC-LLM-01..04 for every provider with the same prompt and schema; compare "
-            "failures, latency, cost, stability, agreement between models and top-10 overlap.",
-            "All three providers run.",
-            result,
-            status,
-        )
-    )
-
-    if llm["gold"].get("annotators"):
-        best = min(providers.items(), key=lambda kv: kv[1]["vs_gold"]["mae"])
-        result = "; ".join(
-            f"{LABEL.get(k, k)}: MAE {p['vs_gold']['mae']:.3f}" for k, p in providers.items()
-        )
-        status = PASS if best[1]["vs_gold"]["within_0_25"] >= 0.8 else FAIL
-    else:
-        result = "No gold labels yet (evaluation/data/gold/*.csv)."
-        status = BLOCKED
-    cases.append(
-        TestCase(
-            "TC-LLM-06",
             "Accuracy against human labels",
             "Measure how correct the vectors are, not only how stable.",
             data,
-            "2–3 team members label the 80 dishes independently on the same scale; compare each "
+            "2–3 team members label the dishes independently on the same scale; compare the "
             "model with the mean label (MAE, Spearman per dimension).",
-            "Best model: at least 80% of the values within one step of the mean label.",
+            "At least 80% of the values within one step of the mean label.",
             result,
             status,
         )
@@ -211,45 +143,28 @@ def llm_cases(llm: dict) -> list[TestCase]:
 # ---------------------------------------------------------------- Part B: simulation
 
 
-def _robustness_summary(sens: dict) -> str:
-    ref = sens["reference"]
-    parts = []
-    for w in (w for w in sens["worlds"] if w["quality_weight"] == 0):
-        better = [
-            f"{n} ({d['delta_ndcg'][0]:+.3f}, coverage {d['delta_coverage'][0]:+.3f})"
-            for n, d in w["policies"].items()
-            if n != ref and sig(d["delta_ndcg"]) > 0
-        ]
-        parts.append(
-            f"{w['users']} users: "
-            + ("no variant beats config 1" if not better else "only " + ", ".join(better))
-        )
-    return (
-        "Popularity-based variants gain NDCG mainly where the shared quality of a dish drives "
-        "likes. With taste-only likes (quality weight 0): " + "; ".join(parts) + "."
-    )
-
-
-def sim_cases(sim: dict, sens: dict) -> list[TestCase]:
+def sim_cases(sim: dict) -> list[TestCase]:
     s = sim["settings"]
     final = str(s["sessions"])
-    paired = sim["paired_vs_config_1"]
+    paired = sim["paired_vs_reference"]
     res = sim["results"]
-    random_, rating, wilson, cfg1, cfg2, _oracle = sim["baselines"]
+    random_, rating, wilson, _b, cfg6, cfg7, _oracle = sim["baselines"]
+    ablation = sim["ablation"]
     data = (
         f"{s['users']} simulated users × {s['seeds']} seeds on the {s['dishes']} real dish "
         f"vectors; {s['sessions']} sessions of {s['candidates']} candidates, top {s['top_k']} "
-        "shown (Section V.1)."
+        "shown (report Section IV.1)."
     )
     cases = [
         TestCase(
             "TC-SIM-01",
             "Implementation equivalence",
             "The vectorized scoring used by the simulation is the production formula.",
-            "5 users, 200 random likes, dislikes and impressions.",
+            "5 users, 200 random likes, dislikes and impressions; configs 1, 5, 6 and 7.",
             "Score 80 candidates per user with the simulation code and with "
-            "app.services.scoring.rank_candidates.",
-            "Score difference ≤ 1e-9 and identical ranking for every user.",
+            "app.services.scoring.rank_candidates, and compare the user vector update with "
+            "scoring.move_user_vector.",
+            "Score difference ≤ 1e-9 and identical ranking for every user and version.",
             "Identical (the simulation stops if the check fails; it ran to completion).",
             PASS,
         )
@@ -260,69 +175,113 @@ def sim_cases(sim: dict, sens: dict) -> list[TestCase]:
         TestCase(
             "TC-SIM-02",
             "Better than non-personalized baselines",
-            "The active formula ranks better than no recommender at all.",
+            "The formulas of Design Ver2.0 rank better than no recommender at all.",
             data,
             "Paired NDCG@10 difference after the last session against a random order and the "
-            "backend order (restaurant rating), which is also the fallback when reco times out.",
-            "config 1 significantly better than both baselines.",
-            f"NDCG@10 config 1 {res[cfg1][final]['ndcg@10'][0]:.3f}; random − config 1 {pm(d_rand)}; "
-            f"backend order − config 1 {pm(d_rat)}.",
+            "backend order (restaurant rating), which is also the fallback when reco times out "
+            ".",
+            "Config 6 significantly better than both baselines.",
+            f"NDCG@10 config 6 {res[cfg6][final]['ndcg@10'][0]:.3f}; random − config 6 "
+            f"{pm(d_rand)}; backend order − config 6 {pm(d_rat)}. Config 7 "
+            f"{res[cfg7][final]['ndcg@10'][0]:.3f} ± {res[cfg7][final]['ndcg@10'][1]:.3f}, backend "
+            f"order {res[rating][final]['ndcg@10'][0]:.3f}.",
             PASS if sig(d_rand) < 0 and sig(d_rat) < 0 else FAIL,
-        )
-    )
-
-    d_w = paired[wilson]
-    cov_gain = [-d_w["coverage@10"][0], d_w["coverage@10"][1]]
-    cases.append(
-        TestCase(
-            "TC-SIM-03",
-            "Contribution of the Personalized layer (ablation A vs B)",
-            "Show what personalization adds on top of the community score (Wilson).",
-            data,
-            "Compare (A) Wilson only with (B) Wilson + Personalized = config 1, paired.",
-            "B has significantly higher coverage than A and loses at most 0.03 NDCG@10.",
-            f"Coverage B − A {pm(cov_gain)}; NDCG@10 A − B {pm(d_w['ndcg@10'])}.",
-            PASS if sig(cov_gain) > 0 and d_w["ndcg@10"][0] <= 0.03 else FAIL,
             [
-                "Wilson alone ranks slightly better on NDCG in the main world, because half of a "
-                "simulated like comes from the dish's shared quality. It shows everyone the same "
-                f"popular dishes (coverage {res[wilson][final]['coverage@10'][0]:.2f} against "
-                f"{res[cfg1][final]['coverage@10'][0]:.2f}). TC-SIM-06 shows the advantage disappears "
-                "when likes depend on personal taste only.",
+                "The criterion uses config 6 because this world's true taste is the plain cosine, "
+                "the similarity of config 6; it scores config 7 lower by construction (TC-V2-05). "
+                "Config 7 against the same baselines on the live state: TC-DATA-02."
             ],
         )
     )
 
-    d_c = paired[cfg2]
+    ab = ablation["A - B"]
+    cov_gain = [-ab["coverage@10"][0], ab["coverage@10"][1]]
+    cases.append(
+        TestCase(
+            "TC-SIM-03",
+            "Contribution of the Personalized layer (ablation A vs B)",
+            "Show what personalization adds on top of the community score.",
+            data,
+            "Compare (A) Wilson with virtual votes only with (B) A + Personalized (config 6 with "
+            "γ = 0), paired.",
+            "B has significantly higher coverage than A and loses at most 0.03 NDCG@10.",
+            f"Coverage B − A {pm(cov_gain)}; NDCG@10 A − B {pm(ab['ndcg@10'])}.",
+            PASS if sig(cov_gain) > 0 and ab["ndcg@10"][0] <= 0.03 else FAIL,
+            [
+                "The community score alone shows everyone the same popular dishes (coverage "
+                f"{res[wilson][final]['coverage@10'][0]:.2f} against "
+                f"{res[cfg6][final]['coverage@10'][0]:.2f} for config 6). Half of a simulated like "
+                "comes from the dish's shared quality, which favours it on NDCG; the Parameter sweeps sheet shows "
+                "how that changes when likes depend on taste only.",
+            ],
+        )
+    )
+
+    cb = ablation["C - B"]
     cases.append(
         TestCase(
             "TC-SIM-04",
             "UCB exploration (ablation B vs C)",
             "Exploration shows new dishes without hurting accuracy much.",
             data,
-            "Compare (C) config 2 (γ = 0.1) with (B) config 1, paired.",
+            "Compare (C) config 6 (γ = 0.05) with (B) the same without UCB (γ = 0), paired.",
             "Novelty significantly higher and NDCG@10 loss ≤ 0.01.",
-            f"Novelty C − B {pm(d_c['novelty@10'])}; NDCG@10 C − B {pm(d_c['ndcg@10'])}; coverage "
-            f"C − B {pm(d_c['coverage@10'])}.",
-            PASS if sig(d_c["novelty@10"]) > 0 and d_c["ndcg@10"][0] >= -0.01 else FAIL,
+            f"Novelty C − B {pm(cb['novelty@10'])}; NDCG@10 C − B {pm(cb['ndcg@10'])}; coverage "
+            f"C − B {pm(cb['coverage@10'])}.",
+            PASS if sig(cb["novelty@10"]) > 0 and cb["ndcg@10"][0] >= -0.01 else FAIL,
+            [
+                "γ = 0.05 is half the γ of config 4; the Parameter sweeps sheet shows the γ sweep around config 6."
+            ],
         )
     )
 
-    notes = []
+    r0 = res[cfg6]["0"]
+    yes, no = r0["ndcg@10_survey"][0], r0["ndcg@10_no_survey"][0]
+    cases.append(
+        TestCase(
+            "TC-SIM-05",
+            "Cold start with the survey",
+            "A user who answers the survey gets better first recommendations than one who skips it.",
+            data,
+            "Config 6: NDCG@10 at session 0 (no feedback yet) for users with and without the "
+            "survey.",
+            "Users with the survey ≥ users without.",
+            f"With survey {yes:.3f}, without {no:.3f}; after {final} sessions "
+            f"{res[cfg6][final]['ndcg@10_survey'][0]:.3f} and "
+            f"{res[cfg6][final]['ndcg@10_no_survey'][0]:.3f}.",
+            PASS if yes >= no else FAIL,
+            [
+                "Before any vote every dish has the same community score, so users without the "
+                "survey get the backend order, while surveyed users are ranked by their survey "
+                "vector (Δ = 6/9). That vector holds 0 on every dimension no answer touched, which "
+                "reads as 'dislikes this taste'; a user without the survey starts from μ instead. "
+                "Cause and fix: ISS-01."
+            ]
+            if yes < no
+            else [],
+        )
+    )
+    return cases
+
+
+def appendix_notes(sim: dict, sens: dict) -> list[str]:
+    """Informative results of the sweeps and of the world sensitivity (Parameter sweeps sheet)."""
+    paired = sim["paired_vs_reference"]
     labels = {
         "beta_u": "β_u",
         "beta_s": "β_s",
         "k": "k",
         "k_prime": "k′",
         "z": "z",
+        "prior_strength": "a (virtual votes)",
         "gamma": "γ",
-        "explicit_norm": "explicit_norm",
     }
+    notes = []
     for group, names in sim["sweeps"].items():
         better = [n for n in names if sig(paired[n]["ndcg@10"]) > 0]
         worse = [n for n in names if sig(paired[n]["ndcg@10"]) < 0]
         if not better and not worse:
-            notes.append(f"{labels[group]}: no value differs significantly from config 1.")
+            notes.append(f"{labels[group]}: no value differs significantly from config 6.")
             continue
         parts = []
         if better:
@@ -338,154 +297,41 @@ def sim_cases(sim: dict, sens: dict) -> list[TestCase]:
                 "lower NDCG: " + ", ".join(f"{n} ({pm(paired[n]['ndcg@10'])})" for n in worse)
             )
         notes.append(f"{labels[group]}: " + "; ".join(parts) + ".")
-    cases.append(
-        TestCase(
-            "TC-SIM-05",
-            "Parameter sweeps",
-            "Measure the effect of each coefficient of config 1.",
-            data,
-            "Change one coefficient at a time (β_u, β_s, k, k′, z, γ, explicit_norm) and compare "
-            "with config 1, paired (Table V - 2, Figure V - 2).",
-            "Informative: no pass or fail.",
-            "Every value that raises NDCG@10 does so by leaning on popularity, and lowers coverage. "
-            "β_s, k and z barely matter.",
-            INFO,
-            notes,
+    ref = sens["reference"]
+    for w in (w for w in sens["worlds"] if w["quality_weight"] == 0):
+        better = [
+            f"{n} ({d['delta_ndcg'][0]:+.3f}, coverage {d['delta_coverage'][0]:+.3f})"
+            for n, d in w["policies"].items()
+            if n != ref and sig(d["delta_ndcg"]) > 0
+        ]
+        notes.append(
+            f"Taste-only likes (quality weight 0), {w['users']} users: "
+            + ("no variant beats config 6." if not better else "only " + ", ".join(better) + ".")
         )
-    )
-
-    worlds = []
-    for w in sens["worlds"]:
-        d = w["policies"][wilson]["delta_ndcg"]
-        worlds.append(
-            f"{w['users']} users, quality weight {w['quality_weight']:g}: Wilson only − "
-            f"config 1 {pm(d)}"
-        )
-    cases.append(
-        TestCase(
-            "TC-SIM-06",
-            "Robustness to the simulated world",
-            "Check that the conclusions do not come from one arbitrary assumption.",
-            f"6 worlds: 30 or 300 users × quality weight 0, 0.5 or 1; {sens['seeds']} seeds each.",
-            "Repeat the main comparisons in every world (Table V - 3).",
-            "Informative: no pass or fail.",
-            _robustness_summary(sens),
-            INFO,
-            worlds,
-        )
-    )
-
-    floor = sim["conversation_floor_paired_vs_0"]
-    cases.append(
-        TestCase(
-            "TC-SIM-07",
-            "Conversation m floor (configs 3 and 4)",
-            "A new user who states a taste to the Agent gets recommendations that follow it.",
-            "New users without survey or feedback; stated taste = true taste + noise; Wilson of a "
-            "system after 10 sessions.",
-            "NDCG@10 of that one request for conversation_m_min 0, 2, 5 and 10.",
-            "conversation_m_min = 5 significantly better than no floor.",
-            "; ".join(f"floor {f}: {pm(v)} vs no floor" for f, v in floor.items() if f != "0"),
-            PASS if sig(floor["5"]) > 0 else FAIL,
-            [
-                "A higher floor trusts the stated taste more. That helps when the user describes the "
-                "taste accurately (the simulation's assumption) and costs more when the request is "
-                "vague, so 5 is the prudent value."
-            ],
-        )
-    )
-
-    r0 = res[cfg1]["0"]
-    yes, no = r0["ndcg@10_survey"][0], r0["ndcg@10_no_survey"][0]
-    cases.append(
-        TestCase(
-            "TC-SIM-08",
-            "Cold start with the survey",
-            "A user who answers the survey gets better first recommendations than one who skips it.",
-            data,
-            "NDCG@10 at session 0 (no feedback yet) for users with and without the survey.",
-            "Users with the survey ≥ users without.",
-            f"With survey {yes:.3f}, without {no:.3f}; after {final} sessions "
-            f"{res[cfg1][final]['ndcg@10_survey'][0]:.3f} and "
-            f"{res[cfg1][final]['ndcg@10_no_survey'][0]:.3f}.",
-            PASS if yes >= no else FAIL,
-            [
-                "Users without the survey get the backend order (every Wilson score is 0 at first), and "
-                "the restaurant rating already reflects shared quality. The survey vector is noisy, "
-                "misses dimensions and is mixed in with Δ = 6/11 while the community part is 0, so it "
-                "starts below the rating order. Proposed fix: while Wilson has no votes, use the backend "
-                "order as the community component instead of 0."
-            ]
-            if yes < no
-            else [],
-        )
-    )
-    return cases
+    return notes
 
 
 # ---------------------------------------------------------------- Part C: stored data
 
 
-def data_cases(rep: dict, live: dict) -> list[TestCase]:
+def data_cases(live: dict) -> list[TestCase]:
     pipe = live["pipeline"]
-    delivered = pipe["outbox"].get("done", 0) == pipe["core_feedbacks"] == pipe[
-        "reco_events"
-    ] and set(pipe["outbox"]) == {"done"}
-    cases = [
-        TestCase(
-            "TC-DATA-01",
-            "Feedback delivery from backend to reco",
-            "Every like or dislike written by the backend reaches reco exactly once.",
-            f"{pipe['core_feedbacks']} rows of core.dish_feedbacks ({pipe['virtual_feedbacks']} from "
-            f"{live['virtual_users']} virtual users).",
-            "The dish_feedbacks trigger writes FEEDBACK_CREATED to the outbox, and the backend's outbox "
-            "worker calls RECO-04. Count the outbox states and recommendation.interaction_events.",
-            "All outbox messages done; reco events = backend feedbacks.",
-            f"Outbox {pipe['outbox']}; reco events {pipe['reco_events']} (by config_version "
-            f"{pipe['reco_events_by_config']}).",
-            PASS if delivered else FAIL,
-        )
-    ]
-
-    main = rep["variants"]["config 1 (Final)"]
-    wilson = rep["variants"]["Wilson only"]
-    cases.append(
-        TestCase(
-            "TC-DATA-02",
-            "Replay of the stored events",
-            "The score computed before an event predicts whether the user will like or dislike it.",
-            f"{rep['events']} events ({rep['likes']} likes, {rep['dislikes']} dislikes) of "
-            f"{rep['users']} users in time order; the later half ({rep['test_events']} events) is the "
-            "test part.",
-            "Replay the RECO-04 updates; before each event, score the dish from the earlier events "
-            "only; ROC AUC on the test part with a 95% bootstrap interval (Table VI - 1).",
-            "Lower bound of the AUC interval of config 1 above 0.5.",
-            f"config 1 AUC {main['auc']:.3f} [{main['ci95'][0]:.3f}; {main['ci95'][1]:.3f}]; Wilson "
-            f"only {wilson['auc']:.3f}.",
-            PASS if main["ci95"][0] > 0.5 else FAIL,
-            [
-                "The AUC is modest. Users mostly add dishes they expect to like, so the vote that follows "
-                "depends on what the ontology cannot see and on the dish's shared quality, which Wilson "
-                "captures. Personal taste mainly decides which dishes enter a roadmap, not the vote "
-                "afterwards."
-            ],
-        )
-    )
-
+    active = live["active_config"]
     lr = live["learning"]
     buckets = lr["by_feedback"]
     names = list(buckets)
     first, last = buckets[names[0]], buckets[names[-1]]
-    cases.append(
+    cases = [
         TestCase(
-            "TC-DATA-03",
+            "TC-DATA-01",
             "Learning of user vectors",
-            "The user vector reco builds from feedback orders the dishes like the user's true taste.",
+            "The user vector reco builds from feedback orders the dishes like the user's true "
+            "taste.",
             f"{live['users_with_vector']} virtual users with a vector; their true taste is known "
             "(evaluation/data/virtual_users_truth.json).",
             "Spearman between cos(user vector, dish) and cos(true taste, dish) over all dishes. "
             "Reference: the population's mean taste, i.e. what a non-personalized system knows "
-            "(Table VI - 2).",
+            ".",
             "Users with the most feedback: Spearman ≥ the population reference.",
             f"Mean Spearman {lr['mean_rho'][0]:.3f} (reference {lr['mean_baseline'][0]:.3f}); "
             f"{names[0]} feedbacks {first['rho']:.3f}; {names[-1]} feedbacks {last['rho']:.3f} "
@@ -493,14 +339,11 @@ def data_cases(rep: dict, live: dict) -> list[TestCase]:
             PASS if last["rho"] >= last["baseline"] else FAIL,
             [
                 f"The stored vectors were rebuilt from the events with the learning rules of the "
-                f"active config_version {live['active_config']} (scripts/rebuild_learned_state.py). "
-                f"{live['negative_vectors']} of {live['users_with_vector']} vectors point away from "
-                f"the dishes and {live['vectors_out_of_range']} have a dimension outside [0, 1]; with "
-                "config_versions 1–5 a first dislike gave −β_u·Dish (46 of 362 vectors in the Ver1.1 "
-                "report), which version 6 removed (TC-V2-02)."
+                f"active config_version {active} (scripts/rebuild_learned_state.py). Feedback "
+                "delivery from the backend (outbox → RECO-04) is tested in Report5.4, RL-01."
             ],
         )
-    )
+    ]
 
     rk = live["ranking"]
     ref = live["reference"]
@@ -508,28 +351,97 @@ def data_cases(rep: dict, live: dict) -> list[TestCase]:
     d_rat = rk["Backend order (restaurant rating)"]["paired_vs_active"]
     cases.append(
         TestCase(
-            "TC-DATA-04",
+            "TC-DATA-02",
             "Ranking with the live state",
-            "With what reco actually learned, the active configuration puts the dishes the user would "
-            "like on top.",
+            "With what reco actually learned, the active configuration puts the dishes the user "
+            "would like on top.",
             f"{live['virtual_users']} virtual users × {live['sets_per_user']} sets of "
-            f"{live['candidates']} orderable dishes in the backend's order; the live state of schema "
-            "recommendation.",
-            "Rank every set with app.services.scoring.rank_candidates for each variant; NDCG@10 with "
-            "the true like probability as gain; paired 95% bootstrap over users (Table VI - 3).",
+            f"{live['candidates']} orderable dishes in the backend's order; the live state of "
+            "schema recommendation.",
+            "Rank every set with app.services.scoring.rank_candidates for each variant; NDCG@10 "
+            "with the true like probability as gain; paired 95% bootstrap over users "
+            ".",
             f"{ref} significantly better than the random and backend orders.",
             f"NDCG@10 active {rk[ref]['ndcg@10'][0]:.3f}; random − active {d_rand[0]:+.3f} "
             f"[{d_rand[1]:+.3f}; {d_rand[2]:+.3f}]; backend order − active {d_rat[0]:+.3f} "
             f"[{d_rat[1]:+.3f}; {d_rat[2]:+.3f}].",
             PASS if sig_boot(d_rand) < 0 and sig_boot(d_rat) < 0 else FAIL,
             [
-                "Configs 1–4 rank identically here: no impression has been reported yet "
-                f"(total_shown = {pipe['total_shown_virtual']:g}), so the UCB term is 0, and these "
-                "requests carry no conversation vector.",
-                "Wilson only and k′ = 10 reach a high NDCG with a low coverage "
-                f"({rk[WILSON_LIVE]['coverage@10']:.2f} and {rk[KPRIME10]['coverage@10']:.2f}). The "
-                "virtual users' true taste is the plain cosine, so versions that change the similarity "
-                "(config 7) are compared in Part D, not by this NDCG alone.",
+                "No impression has been reported yet "
+                f"(total_shown = {pipe['total_shown_virtual']:g}), so the UCB term is 0.",
+                "The virtual users' true taste is the plain cosine, so a version that changes the "
+                "similarity (config 7) is compared in Part D, not by this NDCG alone.",
+            ],
+        )
+    )
+
+    ls = live["liked_share"]
+    share = ls["share"]
+    act = share[f"config {active}"]
+    cases.append(
+        TestCase(
+            "TC-DATA-03",
+            "Liked dishes do not fill the list",
+            "The additive Personalized score raises the dishes a user liked; the list must still "
+            "show mostly other dishes.",
+            f"{ls['users']} virtual users with at least one liked orderable dish "
+            f"({ls['liked_per_user']:.1f} on average, {pct(ls['base_rate'])} of the orderable "
+            "dishes); the live state.",
+            f"Rank every orderable dish for each user with each version; share of the top "
+            f"{ls['top']} that the user already liked (net positive implicit score), 95% bootstrap "
+            ".",
+            f"Active config {active}: at most 3 of the top {ls['top']} already liked on average "
+            "(the team's limit for a discovery list).",
+            "; ".join(f"{k}: {v[0]:.3f} [{v[1]:.3f}; {v[2]:.3f}]" for k, v in share.items()) + ".",
+            PASS if act[0] <= 0.3 else FAIL,
+            [
+                "Every version ranks the same stored state, learned with the rules of the active "
+                "version; configs 4 and 5 mix Implicit convexly and pull a liked dish towards "
+                "Implicit, so they rarely put it back on top.",
+                "A close result: if testers find the lists repetitive, cap the liked dishes in "
+                "the top 10 or lower α (k larger).",
+            ]
+            if act[0] > 0.2
+            else [],
+        )
+    )
+
+    real = live["real_users"]
+    versions = real["versions"]
+    enough = {v: d for v, d in versions.items() if d["feedback"] >= real["min_feedback"]}
+    rows = "; ".join(
+        f"config {v}: {d['requests']} requests, {d['feedback']} attributed votes"
+        + ("" if d["like_rate"] is None else f", like-rate {pct(d['like_rate'])}")
+        for v, d in versions.items()
+    )
+    a6, a7 = enough.get("6"), enough.get("7")
+    if a6 and a7:
+        n6, n7 = a6["feedback"], a7["feedback"]
+        p6, p7 = a6["like_rate"], a7["like_rate"]
+        half = 1.96 * (p6 * (1 - p6) / n6 + p7 * (1 - p7) / n7) ** 0.5
+        diff = [p7 - p6, half]
+        status = PASS if sig(diff) >= 0 else FAIL
+        result = rows + f". Config 7 − config 6: {pm(diff)}."
+    else:
+        status = BLOCKED
+        result = rows + f". Fewer than {real['min_feedback']} attributed votes for configs 6 and 7."
+    cases.append(
+        TestCase(
+            "TC-DATA-04",
+            "Like-rate of real users per config_version",
+            "Decide between the versions on what real users do, not on a model of them (Design "
+            "§6.2).",
+            "recommendation_logs and the interaction_events that carry their request_id; "
+            f"virtual users left out; at least {real['min_feedback']} votes per version.",
+            "Like-rate = likes / (likes + dislikes) of the dishes a user rated after they were "
+            "recommended, per config_version of the recommendation; two-proportion 95% interval.",
+            "The active version's like-rate not significantly below the other's (6 against 7).",
+            result,
+            status,
+            [
+                "Run on the pilot: the testers use the app with one version for a period, then the "
+                "other (scripts/rebuild_learned_state.py --activate N), and rate the dishes they "
+                "tried. Re-run evaluation.live_check and this report afterwards."
             ],
         )
     )
@@ -548,9 +460,9 @@ def v2_cases(sim: dict, rep: dict, live: dict) -> list[TestCase]:
     final = str(s["sessions"])
     versions = sim["versions"]
     v4, v5, v6, v7 = versions
-    res, paired, first = sim["results"], sim["paired_vs_config_4"], sim["first_feedback"]
+    res, first = sim["results"], sim["first_feedback"]
     data = (
-        f"{s['users']} simulated users × {s['seeds']} seeds (Section V.1), one run per "
+        f"{s['users']} simulated users × {s['seeds']} seeds (report Section IV.1), one run per "
         "config_version on the same worlds."
     )
     active = live["active_config"]
@@ -569,7 +481,7 @@ def v2_cases(sim: dict, rep: dict, live: dict) -> list[TestCase]:
             data,
             f"After {final} sessions, every user gives one like, then from the same state one "
             "dislike, to a dish of the eval set never rated; compare the dish's rank before and "
-            "after (Table VII - 2). Unit tests: tests/test_config_6.py and test_config_7.py, 600 "
+            "after. Unit tests: tests/test_config_6.py and test_config_7.py, 600 "
             "random cases each.",
             "Configs 6 and 7: no first like moves the dish down and no first dislike moves it up.",
             "; ".join(
@@ -604,6 +516,10 @@ def v2_cases(sim: dict, rep: dict, live: dict) -> list[TestCase]:
             + f". Live (config {active}): {live['vectors_out_of_range']} of "
             f"{live['users_with_vector']}.",
             PASS if ok else FAIL,
+            [
+                "With config_versions 1–5 a first dislike gave −β_u·Dish: 46 of 362 stored vectors "
+                "pointed away from every dish in the Ver1.1 report."
+            ],
         )
     )
 
@@ -620,34 +536,11 @@ def v2_cases(sim: dict, rep: dict, live: dict) -> list[TestCase]:
             f"p₀ of the live dish_stats: {live['likes']} likes, {live['dislikes']} dislikes "
             f"(p₀ = {p0:.3f}); a = 4.",
             "Community score of a dish without votes, with 3 dislikes and with 1 like.",
-            "0 dislikes < no votes < 1 like.",
+            "3 dislikes < no votes < 1 like.",
             f"3 dislikes {disliked:.3f}; no votes {new:.3f}; 1 like {liked:.3f} (plain Wilson: "
             "0, 0 and 0.21).",
             PASS if disliked < new < liked else FAIL,
-            [
-                "The simulation adds no dishes while it runs, so the effect on a restaurant's new "
-                "dishes is not measured there (Section VIII)."
-            ],
-        )
-    )
-
-    d6 = paired[v6]
-    cases.append(
-        TestCase(
-            "TC-V2-04",
-            "Config 6 against config 4 in the simulation",
-            "The formula changes of version 6 do not cost ranking quality.",
-            data,
-            f"Paired differences with config 4 after {final} sessions (Table VII - 1).",
-            "NDCG@10 of config 6 not significantly below config 4.",
-            f"NDCG@10 {pm(d6['ndcg@10'])}; surveyed users {pm(d6['ndcg@10_survey'])}; coverage "
-            f"{pm(d6['coverage@10'])}; novelty {pm(d6['novelty@10'])}; cosine with the true taste "
-            f"{pm(d6['convergence_cos'])}.",
-            PASS if sig(d6["ndcg@10"]) >= 0 else FAIL,
-            [
-                "Config 6 leans more on liked dishes and the community score, so coverage goes "
-                "down; config 7 brings it back (Table VII - 1)."
-            ],
+            ["What this does for a restaurant's new dishes over time: TC-V2-07."],
         )
     )
 
@@ -656,14 +549,16 @@ def v2_cases(sim: dict, rep: dict, live: dict) -> list[TestCase]:
     diff = tag["paired"]["difference"]
     cases.append(
         TestCase(
-            "TC-V2-05",
+            "TC-V2-04",
             "Recommendations follow the kind of dishes the user liked",
             "After likes on one kind of dish (noodles, salads, drinks…), more dishes of that kind "
             "are recommended; this check does not use the dish vectors to define 'kind'.",
             f"Live dishes and community votes; tags of core.dish_tags ({len(tag['tags'])} tags); "
-            f"{tag['draws']} draws per tag of {tag['likes']} liked dishes by a user without survey.",
-            f"Each version learns from the likes with its own rules and ranks every orderable dish; "
-            f"share of the top {tag['top']} (liked dishes left out) carrying the tag (Table VII - 4).",
+            f"{tag['draws']} draws per tag of {tag['likes']} liked dishes by a user without "
+            "survey.",
+            f"Each version learns from the likes with its own rules and ranks every orderable "
+            f"dish; share of the top {tag['top']} (liked dishes left out) carrying the tag "
+            ".",
             f"Active config {t_active} significantly above config {t_prev} (paired bootstrap).",
             "Mean share: "
             + "; ".join(f"{k} {v:.3f}" for k, v in tag["mean"].items())
@@ -684,13 +579,13 @@ def v2_cases(sim: dict, rep: dict, live: dict) -> list[TestCase]:
     name7 = next(n for n in rk if n.startswith("config 7"))
     cases.append(
         TestCase(
-            "TC-V2-06",
+            "TC-V2-05",
             "Config 7 against config 6 under other definitions of taste",
             "Show how much the comparison of 7 and 6 depends on the evaluation's own model.",
             f"{data[:-1]}, in three worlds; the {live['virtual_users']} virtual users.",
             "The true taste behind P(like) is the plain cosine (the model of Part B and of the "
             "virtual users), the cosine around the mean dish, or minus the Euclidean distance; "
-            "paired config 7 − config 6 (Table VII - 3).",
+            "paired config 7 − config 6.",
             "Informative: no pass or fail.",
             "; ".join(
                 f"{k}: NDCG@10 {pm(v['config 7 - config 6']['ndcg@10'])}, coverage "
@@ -703,32 +598,112 @@ def v2_cases(sim: dict, rep: dict, live: dict) -> list[TestCase]:
             INFO,
             [
                 "Each world rewards the similarity it is built on, so the simulation cannot decide "
-                "between 6 and 7. The virtual users follow the plain-cosine model as well. TC-V2-05 "
-                "does not depend on that model; real users decide (Section VIII)."
+                "between 6 and 7. The virtual users follow the plain-cosine model as well. "
+                "TC-V2-04 does not depend on that model; real users decide (TC-DATA-04)."
             ],
         )
     )
 
     rv = rep["variants"]
     act = rv[v7] if active == 7 else rv[v6]
+    wilson = rv["Wilson only"]
     cases.append(
         TestCase(
-            "TC-V2-07",
+            "TC-V2-06",
             "Replay of the stored events per config_version",
-            "The score before an event predicts the vote with each version's formulas and learning.",
-            f"{rep['events']} events of {rep['users']} users; test part: the later "
-            f"{rep['test_events']}.",
-            "As TC-DATA-02, each version replayed with its own rules (Table VII - 5).",
+            "The score computed before an event predicts whether the user will like or dislike "
+            "it, with each version's formulas and learning.",
+            f"{rep['events']} events ({rep['likes']} likes, {rep['dislikes']} dislikes) of "
+            f"{rep['users']} users in time order; the later {rep['test_events']} are the test "
+            "part.",
+            "Replay the RECO-04 updates; before each event, score the dish from the earlier events "
+            "only; ROC AUC on the test part with a 95% bootstrap interval.",
             f"Lower bound of the AUC interval of the active config {active} above 0.5.",
             "; ".join(
                 f"{_v(n)} {rv[n]['auc']:.3f} [{rv[n]['ci95'][0]:.3f}; {rv[n]['ci95'][1]:.3f}]"
                 for n in versions
             )
-            + ".",
+            + f"; Wilson only {wilson['auc']:.3f}.",
             PASS if act["ci95"][0] > 0.5 else FAIL,
             [
-                "The intervals overlap: the replay cannot separate the versions. It shows that none "
-                "of them predicts votes worse than the version of the Ver1.1 report."
+                "The intervals overlap: the replay cannot separate the versions. It shows that "
+                "none of them predicts votes worse than the version of the Ver1.1 report.",
+                "The AUC is modest: users mostly add dishes they expect to like, so the vote that "
+                "follows depends on what the ontology cannot see and on the dish's shared quality.",
+            ],
+        )
+    )
+
+    nd, nd_p = sim["new_dishes"], sim["new_dishes_paired_vs_config_4"]
+    nset = sim["new_dishes_settings"]
+    ok = all(nd[n]["new_exposure"][0] >= 0.5 and sig(nd_p[n]) > 0 for n in (v6, v7))
+    cases.append(
+        TestCase(
+            "TC-V2-07",
+            "New dishes get shown",
+            "A dish added to a restaurant reaches users' lists, so it can collect its first votes "
+            "(Design Ver2.0 §3.3).",
+            f"{s['users']} simulated users × {s['seeds']} seeds; {pct(nset['share'])} of the dishes "
+            f"are hidden until session {nset['release_session']}, then enter the candidate sets "
+            "without votes.",
+            "From that session on, the share of new dishes in the top 10 divided by their share of "
+            "the candidates (exposure; 1 = shown like an average candidate), paired with config 4 "
+            ".",
+            "Configs 6 and 7: exposure ≥ 0.5 and significantly above config 4.",
+            "; ".join(
+                f"{_v(n)} {nd[n]['new_exposure'][0]:.2f} ± {nd[n]['new_exposure'][1]:.2f}"
+                + ("" if n == v4 else f" ({pm(nd_p[n], 2)} vs config 4)")
+                for n in versions
+            )
+            + ".",
+            PASS if ok else FAIL,
+            [
+                "Config 4 scores a dish without votes 0 in the community part, below every dish "
+                "with a single like; virtual votes at p₀ put it at the average instead."
+            ],
+        )
+    )
+
+    conv = live["conversation"]
+    key = f"config {active}"
+    worst = min(
+        (min(c[key]["new_user"], c[key]["users"]), name) for name, c in conv["cases"].items()
+    )
+    cases.append(
+        TestCase(
+            "TC-V2-08",
+            "A taste stated to the Agent is followed",
+            "The request vector the backend builds from a stated taste (AgentTasteOntology.Apply) "
+            "and reco's ranking of it give dishes with that taste, under each version.",
+            f"Every orderable dish with its live votes; a user without a profile and "
+            f"{conv['users']} virtual users with their learned vector and implicit scores; "
+            f"{len(conv['cases'])} stated tastes.",
+            "Port of the backend's Apply (evaluation.live_check.backend_apply, angi-backend "
+            "commit 997f06f), with center = μ while the version ranks by the centered cosine; "
+            f"RECO-05 ranking with the conversation floor; share of the top {conv['top']} that "
+            "has the taste: ≥ 0.5 for nhiều, ≤ 0.25 for không.",
+            f"Active config {active}: ≥ 80% for every stated taste, for the new user and on "
+            "average over the users.",
+            f"Lowest: {worst[1]} {worst[0]:.2f}. "
+            + "; ".join(
+                f"{name}: config 6 {c['config 6']['new_user']:.2f} / {c['config 6']['users']:.2f}, "
+                f"config 7 {c['config 7']['new_user']:.2f} / {c['config 7']['users']:.2f}"
+                for name, c in conv["cases"].items()
+            )
+            + " (new user / users).",
+            PASS if worst[0] >= 0.8 else FAIL,
+            [
+                "Before angi-backend commit 997f06f the backend halved every taste the user did "
+                "not mention and treated an empty profile as 0, which under the centered cosine "
+                "reads as 'not wanted' (spicy for a new user: 0.25–0.35 of the top 20 with config "
+                "7). It now builds the vector around the center that reco returns.",
+                "không is sent as −1. Around μ that axis then outweighs the others (sweet: "
+                "−1 − 0.46 against spicy 0.75 − 0.18), so 'cay, không ngọt' returns non-sweet "
+                "dishes that are rarely spicy with config 7. Sending the center's own lower bound "
+                "(0) instead of −1 when a center is set gives 1.00 on the same data; config 6 "
+                "needs −1, since 0 has no effect on a plain cosine.",
+                "Conversation floor (Part B world, config 6): conversation_m_min 5 against none "
+                f"{pm(sim['conversation_floor_paired_vs_0']['5'])} NDCG@10.",
             ],
         )
     )
@@ -741,42 +716,41 @@ def v2_cases(sim: dict, rep: dict, live: dict) -> list[TestCase]:
 def recommendations(sim: dict, live: dict) -> list[str]:
     tag = live["tag_check"]
     return [
-        f"Keep config {live['active_config']} active on the pilot and decide between 6 and 7 with "
-        "real users: like-rate of the returned top-k per config_version from recommendation_logs "
-        "(Design §6.2) and the testers' side-by-side review of both versions' lists. The offline "
-        "tools disagree by construction (TC-V2-06); the check that does not depend on their model "
-        f"favours 7 (TC-V2-05: {tag['paired']['difference'][0]:+.3f}). Switching back is "
-        "scripts/rebuild_learned_state.py --activate 6, nothing stored changes.",
-        "Keep the formula changes of version 6 whatever the choice: they fix the wrong-way first "
-        "feedback, negative user vectors and the zero score of dishes without votes (TC-V2-01..03) "
-        "at no significant NDCG cost (TC-V2-04).",
-        "Watch the share of liked dishes in the top of each list: the additive mix raises them "
-        "every time; if lists feel repetitive, cap the liked dishes in the top 10 or lower α.",
-        "Add new dishes during the simulation, to measure what the virtual votes do for a "
-        "restaurant's new dishes (TC-V2-03 is only a property check).",
-        "Use the backend order as the community component while no dish has votes (TC-SIM-08), "
-        "so that answering the survey never makes the first list worse than skipping it.",
-        "Report impressions from the app (IMP-01 → RECO-06): until then UCB and novelty are "
-        f"measured only in simulation (total_shown = {live['pipeline']['total_shown_virtual']:g}).",
-        "Complete Part A: add the Gemini and Claude keys and the gold labels, then re-run "
-        "TC-LLM-01..06 to choose the dish-vector model.",
+        "Run config 6 in production now: it keeps every fix of Design Ver2.0 (TC-V2-01..03, "
+        "TC-V2-07) and follows the Agent's stated taste.",
+        "Fix ISS-01 in angi-reco (unanswered survey dimensions = μ) and ISS-02 in angi-backend "
+        "(không = 0 when a center is set), then re-run this evaluation.",
+        "Then decide between configs 6 and 7 with real users (TC-DATA-04): the testers use one "
+        "version, then the other, and rate the dishes they tried. Offline, the check that does "
+        f"not depend on the taste model favours 7 (TC-V2-04: {tag['paired']['difference'][0]:+.3f})"
+        "; switching is scripts/rebuild_learned_state.py --activate N and changes nothing stored.",
+        "With config 7, watch the share of liked dishes in the lists (TC-DATA-03); if testers "
+        "find them repetitive, cap the liked dishes in the top 10 or raise k.",
+        "Report impressions from the app (IMP-01 → RECO-06): until then UCB is measured only in "
+        f"simulation (total_shown = {live['pipeline']['total_shown_virtual']:g}).",
+        "Label the 80 sample dishes (2–3 team members) to measure the correctness of the dish "
+        "vectors (TC-LLM-03).",
     ]
 
 
 LIMITATIONS = [
-    "The simulated users and the virtual users follow the same behaviour model (Section V.1). "
+    "The simulated users and the virtual users follow the same behaviour model (report Section IV.1). "
     "Part C therefore tests the production pipeline end to end, not how real people behave; its "
     "agreement with Part B is expected, not independent evidence.",
     "The world parameters (shared-quality weight 0.5, noise, feedback probability 0.2, survey "
-    "share) are the team's choices. TC-SIM-06 shows which conclusions depend on them.",
-    "Part A uses 80 dishes and has no gold labels yet; the keyword rules only catch coarse errors.",
+    "share) are the team's choices. The Parameter sweeps sheet shows which conclusions depend on them.",
+    "Part A covers the production model gpt-6-luna only, on 80 dishes, without gold labels yet; "
+    "the keyword rules only catch coarse errors.",
     "No impressions are stored yet, so UCB and novelty are measured only in simulation.",
     "The true taste of the simulated and virtual users is built on the plain cosine, which is the "
     "similarity of configs 1–6: any version that changes the similarity (config 7) is scored "
-    "against by construction (TC-V2-06). The tag check (TC-V2-05) avoids that model, but measures "
+    "against by construction (TC-V2-05). The tag check (TC-V2-04) avoids that model, but measures "
     "'more of the same kind', not satisfaction.",
-    "Part B's sweeps and ablations (Section V) are those of the Ver1.1 report, around config 1; "
-    "Part D compares the config_versions as a whole, not each coefficient of 5–7.",
+    "TC-V2-08 runs a Python port of the backend's AgentTasteOntology.Apply; a change there needs "
+    "the same change in evaluation.live_check.backend_apply. The Agent's own extraction of the "
+    "taste from the message is tested in Report5.6.",
+    "Latency and the fallback when reco times out are tested in Report5.4 (PF-01, PF-02), not "
+    "here.",
 ]
 
 
@@ -788,37 +762,121 @@ def conclusion(cases: list[TestCase]) -> list[str]:
         f"{len(cases)} test cases: {count[PASS]} passed, {count[FAIL]} failed, "
         f"{count[BLOCKED]} blocked, {count[INFO]} informative.",
         "The formula changes of Design Ver2.0 do what they were made for: a first like or dislike "
-        "always moves the dish the way the user meant, user vectors stay in the taste space, and a "
-        "dish nobody voted on is no longer scored like a disliked one (TC-V2-01..03).",
-        "The production pipeline works end to end. Feedback reaches reco exactly once, the "
-        "evaluation code matches the production formula, and the active configuration ranks "
-        "clearly better than the backend's fallback order and a random order.",
-        "The layers of the formula do measurable work: Wilson captures shared quality, the "
-        "Personalized layer keeps the lists diverse, UCB adds novelty, and the conversation floor "
-        "helps Agent users.",
+        "always moves the dish the way the user meant, user vectors stay in the taste space, a "
+        "dish nobody voted on is no longer scored like a disliked one, and new dishes get shown "
+        "(TC-V2-01..03, TC-V2-07).",
+        "The evaluation code matches the production formula, and the formulas rank clearly better "
+        "than the backend's fallback order and a random order, in simulation and on the live "
+        "state.",
+        "Each layer of config 6 does measurable work: the community score captures shared "
+        "quality and the Personalized layer keeps the lists diverse (Part B).",
     ]
     if failed:
-        out.append("Failed: " + ", ".join(failed) + ". Fixes are proposed in Section VIII.")
+        out.append("Failed: " + ", ".join(failed) + ". Fixes are proposed in Section VI.")
     if blocked:
         out.append(
-            "Blocked: " + ", ".join(blocked) + " (missing API keys and gold labels). The "
-            "scripts are ready to run once they exist."
+            "Blocked: "
+            + ", ".join(blocked)
+            + " (no gold labels and no real-user votes yet). The scripts are ready to run once "
+            "they exist."
         )
     return out
+
+
+def issues(cases: list[TestCase], live: dict) -> list[dict[str, str]]:
+    """Open issues: one per failed test case, with its cause, the proposed fix and what it changes.
+    The trial numbers come from one-off runs of the same scripts with the fix applied."""
+    failed = {c.id for c in cases if c.status == FAIL}
+    out = []
+    if "TC-SIM-05" in failed:
+        out.append(
+            {
+                "id": "ISS-01",
+                "title": "A user who answers the survey starts with worse recommendations",
+                "test_case": "TC-SIM-05",
+                "severity": "Medium",
+                "configs": "All (1–7); stronger with 7",
+                "owner": "angi-reco",
+                "cause": "build_user_vector (app/services/survey.py) stores 0 on every dimension "
+                "no answer touches. With configs 6 and 7, 0 reads as 'dislikes this taste', while "
+                "a user who skips the survey starts from μ, the mean dish.",
+                "fix": "Store μ[d] on a dimension no answer touches (an answer such as 'không ăn "
+                "cay' keeps its 0), while the active config starts users from the mean dish. "
+                "Trial (5 seeds): first-session NDCG@10 of surveyed users 0.700 → 0.785 with "
+                "config 6 (users without the survey: 0.727), 0.546 → 0.663 with config 7.",
+                "impact": "New survey answers only; the 3 stored survey vectors can be rebuilt from "
+                "survey_payload. Updates tests/test_survey_vector.py, Design §3.2 and "
+                "Preference_Survey_Ver1.0.md. No API or backend change.",
+            }
+        )
+    if "TC-V2-08" in failed:
+        conv = live["conversation"]["cases"]
+        bad = ", ".join(
+            f"'{n.split(' (')[0]}' {min(c['config 7'].values()):.2f}"
+            for n, c in conv.items()
+            if min(c["config 7"].values()) < 0.8
+        )
+        out.append(
+            {
+                "id": "ISS-02",
+                "title": "A taste stated as 'không' is not followed with config 7",
+                "test_case": "TC-V2-08",
+                "severity": "High (config 7 with the Agent)",
+                "configs": "7 only",
+                "owner": "angi-backend (Agent)",
+                "cause": "AgentTasteOntology.Level sends không as −1. Around μ that axis then "
+                "outweighs the stated ones (sweet: −1 − 0.46 against spicy 0.75 − 0.18), so the "
+                f"list avoids the unwanted taste but misses the wanted one ({bad}).",
+                "fix": "Send không as 0 when the preferences carry a center; keep −1 without one "
+                "(config 6), where 0 has no effect. Trial on the dev data: 'cay, không ngọt' "
+                "0.55 / 0.51 → 0.95 / 0.95, 'chua, không cay' 0.90 / 0.88 → 1.00 / 0.99; every "
+                "other stated taste stays ≥ 0.92.",
+                "impact": "Conversation vectors under config 7 only; config 6 and reco unchanged. "
+                "Existing conversations keep their stored vector (test in a new conversation). "
+                "Re-run Report5.6 (taste and allergy cases) and update backend_apply in "
+                "evaluation/live_check.py and Agent_Conversation_Preferences_Ver1.0.md.",
+            }
+        )
+    return out
+
+
+# Old test case IDs (Ver2.0) and where they went in Ver2.1.
+ID_CHANGES = [
+    ["TC-LLM-01, 02, 04", "TC-LLM-01", "Merged: one precondition on the input vectors"],
+    ["TC-LLM-03, 06", "TC-LLM-02, 03", "Renumbered; gpt-6-luna only"],
+    ["TC-LLM-05", "–", "Removed: no comparison with Gemini or Claude"],
+    ["TC-SIM-02..04", "TC-SIM-02..04", "Re-run around config 6 instead of config 1"],
+    [
+        "TC-SIM-05, 06",
+        "Parameter sweeps sheet",
+        "Informative sweeps and world sensitivity, around config 6",
+    ],
+    ["TC-SIM-07", "TC-V2-08", "Replaced by the conversation test with the backend's vector"],
+    ["TC-SIM-08", "TC-SIM-05", "Cold start, now with config 6"],
+    ["TC-DATA-01", "–", "Removed: feedback delivery is tested in Report5.4 (RL-01)"],
+    ["TC-DATA-02", "TC-V2-06", "Merged into the replay per config_version"],
+    ["TC-DATA-03, 04", "TC-DATA-01, 02", "Renumbered"],
+    ["TC-V2-04", "–", "Folded into the table of the config_versions (report Section IV)"],
+    ["TC-V2-05..07", "TC-V2-04..06", "Renumbered"],
+    ["–", "TC-DATA-03, 04; TC-V2-07, 08", "New: liked dishes, real users, new dishes, Agent"],
+]
 
 
 def all_cases(llm: dict, sim: dict, sens: dict, rep: dict, live: dict) -> dict[str, Any]:
     parts = {
         "llm": llm_cases(llm),
-        "sim": sim_cases(sim, sens),
-        "data": data_cases(rep, live),
+        "sim": sim_cases(sim),
+        "data": data_cases(live),
         "v2": v2_cases(sim, rep, live),
     }
     every = [c for group in parts.values() for c in group]
     return {
         **parts,
         "all": every,
+        "appendix": appendix_notes(sim, sens),
         "recommendations": recommendations(sim, live),
         "limitations": LIMITATIONS,
         "conclusion": conclusion(every),
+        "issues": issues(every, live),
+        "id_changes": ID_CHANGES,
     }

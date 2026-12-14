@@ -18,6 +18,14 @@ reco (outbox delivered). Two questions:
 3. Tags (not based on vectors): a user without a survey likes 5 dishes carrying one tag of
    core.dish_tags; with each version's learning rules and ranking, what share of the top 20 (the
    liked dishes left out) carries that tag? 20 draws per tag, over every orderable dish.
+4. Conversation (Agent): the backend turns a stated taste ("cay nhiều", "không béo") into the
+   request vector with AgentTasteOntology.Apply (angi-backend, AgentSessionPreferences.cs, ported
+   below as backend_apply); reco ranks it with the conversation floor. Share of the top 20 of every
+   orderable dish that has the stated taste, for a user without a profile and for virtual users.
+5. Liked dishes in the top: share of each virtual user's top 10, over every orderable dish, that the
+   user already liked (net positive implicit score), per version.
+6. Real users: like-rate of the feedback attributed to a recommendation (interaction_events with a
+   request_id), per config_version of that recommendation, virtual users left out.
 """
 
 import argparse
@@ -29,6 +37,7 @@ from dataclasses import dataclass
 import asyncpg
 import numpy as np
 
+from app.core.ontology import DIMENSIONS as DIMS
 from app.services import scoring
 from evaluation.common import DATA_DIR, RESULTS_DIR, database_url, write_json
 
@@ -56,6 +65,20 @@ TAGS = (10, 28, 16, 33, 5, 51, 50, 31, 30)  # dish groups, dietary and cooking t
 TAG_DRAWS = 20
 TAG_LIKES = 5
 TAG_TOP = 20
+CONVERSATION_TOP = 20
+CONVERSATION_USERS = 100
+LIKED_USERS = 100
+REAL_MIN_FEEDBACK = 100  # attributed likes / dislikes per version before a like-rate means anything
+# Stated tastes: (dimension, level) as the Agent extracts them; a dish "has" a level ≥ 0.5 when that
+# level is 0.75 or more (nhiều), and at most 0.25 when it is 0 (không).
+CONVERSATION_CASES = {
+    "cay nhiều (spicy)": [("spicy", 1.0)],
+    "ngọt nhiều (sweet)": [("sweet", 1.0)],
+    "đậm đà (rich)": [("rich", 1.0)],
+    "không béo (not fatty)": [("fatty", 0.0)],
+    "chua + tươi (sour, fresh)": [("sour", 0.75), ("fresh", 0.75)],
+    "cay, không ngọt (spicy, not sweet)": [("spicy", 0.75), ("sweet", 0.0)],
+}
 
 
 def variants(active: int) -> list[Variant]:
@@ -165,6 +188,30 @@ async def load(core_url: str, truth: dict) -> dict:
         for r in await core.fetch("SELECT dish_id, tag_id FROM core.dish_tags"):
             tags.setdefault(r["tag_id"], set()).add(r["dish_id"])
         tag_names = {r["id"]: r["name"] for r in await core.fetch("SELECT id, name FROM core.tags")}
+        real_feedback = {
+            str(r["config_version"]): {
+                "likes": r["likes"],
+                "dislikes": r["dislikes"],
+                "feedback_users": r["users"],
+            }
+            for r in await reco.fetch(
+                "SELECT l.config_version, count(*) FILTER (WHERE e.w = 1) AS likes,"
+                " count(*) FILTER (WHERE e.w = -1) AS dislikes, count(DISTINCT e.user_id) AS users"
+                " FROM recommendation.interaction_events e"
+                " JOIN recommendation.recommendation_logs l ON l.request_id = e.request_id"
+                " WHERE NOT (e.user_id = ANY($1)) GROUP BY l.config_version",
+                user_ids,
+            )
+        }
+        real_logs = {
+            str(r["config_version"]): {"requests": r["n"], "users": r["users"]}
+            for r in await reco.fetch(
+                "SELECT config_version, count(*) AS n, count(DISTINCT user_id) AS users"
+                " FROM recommendation.recommendation_logs WHERE NOT (user_id = ANY($1))"
+                " GROUP BY config_version",
+                user_ids,
+            )
+        }
         order = await core.fetch(
             """
             SELECT d.id FROM core.dishes d JOIN core.restaurants r ON r.id = d.restaurant_id
@@ -188,6 +235,7 @@ async def load(core_url: str, truth: dict) -> dict:
         "configs": configs,
         "tags": tags,
         "tag_names": tag_names,
+        "real": {"feedback": real_feedback, "logs": real_logs},
     }
 
 
@@ -263,6 +311,140 @@ def tag_check(
         "difference": boot_ci(np.array(shares[active]) - np.array(shares[previous]), rng),
     }
     return out
+
+
+def backend_apply(
+    baseline: np.ndarray | None, targets: list[tuple[str, float]], centre: np.ndarray
+) -> np.ndarray | None:
+    """AgentTasteOntology.Apply of angi-backend (AgentSessionPreferences.cs, commit 997f06f): the
+    request vector for the stated targets. Keep in step with the backend."""
+    strong, middle_share, unstated = 0.75, 0.3, 0.1
+    base = centre if baseline is None else baseline
+    vector = base.copy()
+    stated = set()
+    for dimension, target in targets:
+        i = DIMS.index(dimension)
+        stated.add(i)
+        if target >= strong:
+            vector[i] = max(target, base[i])
+        elif target <= 0:
+            vector[i] = -1.0
+        else:
+            vector[i] = centre[i] + middle_share * (target - centre[i])
+    if stated:
+        for i in range(len(vector)):
+            if i not in stated:
+                vector[i] = centre[i] + unstated * (base[i] - centre[i])
+    if not vector.any() or (baseline is None and not stated):
+        return None
+    return vector
+
+
+def _fits(vec: np.ndarray, targets: list[tuple[str, float]]) -> bool:
+    return all(
+        vec[DIMS.index(d)] >= 0.5 if t >= 0.75 else vec[DIMS.index(d)] <= 0.25 for d, t in targets
+    )
+
+
+def conversation_check(data: dict, order: list[int], p0: float, mu: list[float], rng) -> dict:
+    """Section 4 of the module docstring."""
+    dishes, stats = data["dishes"], data["stats"]
+    with_vec = [u for u, row in data["users"].items() if row["vec"] is not None]
+    sample = sorted(rng.choice(with_vec, min(CONVERSATION_USERS, len(with_vec)), replace=False))
+    matrix = np.array([dishes[d] for d in order])
+    index = {d: i for i, d in enumerate(order)}
+    out: dict = {"top": CONVERSATION_TOP, "users": len(sample), "cases": {}}
+    for case, targets in CONVERSATION_CASES.items():
+        fits = np.array([_fits(v, targets) for v in matrix])
+        entry: dict = {"base_rate": float(fits.mean())}
+        for version in (6, 7):
+            params = scoring.Params.from_config(data["configs"][version])
+            centre = np.array(mu) if params.centered else np.zeros(len(mu))
+            shares = []
+            for user in [None, *sample]:
+                row = None if user is None else data["users"][user]
+                baseline = None if row is None else _vec(row["vec"])
+                vector = backend_apply(baseline, targets, centre)
+                user_scores = {} if user is None else data["scores"].get(user, {})
+                candidates = []
+                for d in order:
+                    implicit, n, shown = user_scores.get(d, (0.5, 0, 0))
+                    candidates.append(
+                        scoring.Candidate(
+                            d, dishes[d].tolist(), *stats.get(d, (0, 0)), implicit, n, shown
+                        )
+                    )
+                m = 0 if row is None else int(row["total_interactions"] or 0)
+                state = scoring.UserState(
+                    None if vector is None else vector.tolist(),
+                    scoring.effective_m(m, vector is not None, params.conversation_m_min),
+                    0 if row is None else int(row["total_shown"] or 0),
+                )
+                ranked = scoring.rank_candidates(candidates, state, params, p0, mu)
+                top = [index[c.dish_id] for c in ranked[:CONVERSATION_TOP]]
+                shares.append(float(fits[top].mean()))
+            entry[f"config {version}"] = {
+                "new_user": shares[0],
+                "users": float(np.mean(shares[1:])),
+            }
+        out["cases"][case] = entry
+        print(f"conversation {case}: {entry}")
+    return out
+
+
+def liked_share(data: dict, order: list[int], p0: float, mu: list[float], rng) -> dict:
+    """Section 5 of the module docstring."""
+    dishes, stats = data["dishes"], data["stats"]
+    liked_by = {
+        u: {d for d, (implicit, n, _) in scores.items() if n and implicit > 0.5}
+        for u, scores in data["scores"].items()
+        if u in data["users"]
+    }
+    users = sorted(u for u, liked in liked_by.items() if liked & set(order))
+    sample = sorted(rng.choice(users, min(LIKED_USERS, len(users)), replace=False))
+    out: dict = {"top": TOP_K, "users": len(sample)}
+    shares: dict[int, list[float]] = {v: [] for v in VERSIONS}
+    base = []
+    for u in sample:
+        row, user_scores = data["users"][u], data["scores"].get(u, {})
+        vec = _vec(row["vec"])
+        candidates = []
+        for d in order:
+            implicit, n, shown = user_scores.get(d, (0.5, 0, 0))
+            candidates.append(
+                scoring.Candidate(d, dishes[d].tolist(), *stats.get(d, (0, 0)), implicit, n, shown)
+            )
+        state = scoring.UserState(
+            None if vec is None else vec.tolist(),
+            int(row["total_interactions"] or 0),
+            int(row["total_shown"] or 0),
+        )
+        base.append(len(liked_by[u] & set(order)) / len(order))
+        for version in VERSIONS:
+            params = scoring.Params.from_config(data["configs"][version])
+            ranked = scoring.rank_candidates(candidates, state, params, p0, mu)
+            top = [c.dish_id for c in ranked[:TOP_K]]
+            shares[version].append(float(np.mean([d in liked_by[u] for d in top])))
+    out["base_rate"] = float(np.mean(base))
+    out["liked_per_user"] = float(np.mean([len(liked_by[u] & set(order)) for u in sample]))
+    out["share"] = {f"config {v}": boot_ci(np.array(shares[v]), rng) for v in VERSIONS}
+    print("liked share:", out["share"])
+    return out
+
+
+def real_like_rate(data: dict) -> dict:
+    """Section 6 of the module docstring."""
+    out = {}
+    for version, logs in sorted(data["real"]["logs"].items()):
+        fb = data["real"]["feedback"].get(version, {"likes": 0, "dislikes": 0, "feedback_users": 0})
+        votes = fb["likes"] + fb["dislikes"]
+        out[version] = {
+            **logs,
+            **fb,
+            "feedback": votes,
+            "like_rate": fb["likes"] / votes if votes else None,
+        }
+    return {"min_feedback": REAL_MIN_FEEDBACK, "versions": out}
 
 
 def ndcg(gains_top: np.ndarray, gains_all: np.ndarray) -> float:
@@ -440,6 +622,9 @@ def main() -> None:
             and ((_vec(row["vec"]) < 0).any() or (_vec(row["vec"]) > 1).any())
         ),
         "tag_check": tag_check(data, order, p0, mu, active, rng),
+        "conversation": conversation_check(data, order, p0, mu, rng),
+        "liked_share": liked_share(data, order, p0, mu, rng),
+        "real_users": real_like_rate(data),
         "sets_per_user": SETS_PER_USER,
         "candidates": N_CANDIDATES,
     }

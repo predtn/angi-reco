@@ -1,12 +1,14 @@
-"""Part 1 of the evaluation: which LLM gives the best dish vectors.
+"""Part A of the evaluation: quality of the dish vectors of the production model (gpt-6-luna).
 
-    python -m evaluation.llm_compare sample            # fix the dish sample (+ labelling template)
-    python -m evaluation.llm_compare run --repeats 3   # every configured provider; resumable
-    python -m evaluation.llm_compare metrics           # results/llm_metrics.json
+    python -m evaluation.dish_vector_quality sample           # fix the sample + labelling template
+    python -m evaluation.dish_vector_quality run --repeats 3  # resumable
+    python -m evaluation.dish_vector_quality metrics          # results/dish_vector_metrics.json
 
-`run` appends one JSON line per call to results/llm_runs.jsonl and skips calls already there, so
-adding a provider key later and running again only calls the new provider. Gold labels (when the
-team has filled data/gold/<annotator>.csv) are read by `metrics`.
+The request is the production scorer's (app/services/dish_scorer.py: Chat Completions, strict JSON
+schema), with the service's LLM_API_KEY / LLM_MODEL (or EVAL_OPENAI_API_KEY / EVAL_OPENAI_MODEL).
+`run` appends one JSON line per call to results/dish_vector_runs.jsonl and skips calls already
+there. Gold labels (data/gold/<annotator>.csv, filled by the team) are read by `metrics`. Price:
+EVAL_OPENAI_PRICE_IN / _PRICE_OUT in USD per 1M tokens; without them the report shows tokens only.
 """
 
 import argparse
@@ -17,19 +19,21 @@ import json
 import random
 import re
 import sys
+import time
 from collections import defaultdict
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
 
 from app.core.ontology import DIMENSIONS, OntologyError, vector_from_scores
-from evaluation.common import DATA_DIR, RESULTS_DIR, load_dishes, read_json, write_json
-from evaluation.providers import available
+from app.services.dish_scorer import _RESPONSE_FORMAT, _SYSTEM_PROMPT
+from evaluation.common import DATA_DIR, RESULTS_DIR, env, load_dishes, read_json, write_json
 
 SAMPLE_PATH = DATA_DIR / "dish_sample.json"
 GOLD_DIR = DATA_DIR / "gold"
-RUNS_PATH = RESULTS_DIR / "llm_runs.jsonl"
-METRICS_PATH = RESULTS_DIR / "llm_metrics.json"
+RUNS_PATH = RESULTS_DIR / "dish_vector_runs.jsonl"
+METRICS_PATH = RESULTS_DIR / "dish_vector_metrics.json"
 SAMPLE_SIZE = 80
 SAMPLE_SEED = 42
 
@@ -66,6 +70,72 @@ async def make_sample(size: int) -> None:
     print(f"{len(picked)} dishes from {len(pool)} distinct names -> {SAMPLE_PATH}")
 
 
+# ---------------------------------------------------------------- model
+
+
+@dataclass
+class Call:
+    scores: dict[str, Any] | None
+    error: str | None
+    latency_s: float
+    input_tokens: int | None
+    output_tokens: int | None
+
+
+class Scorer:
+    """The production scorer's request (dish_scorer.OpenAIDishScorer), timed and with usage."""
+
+    def __init__(self) -> None:
+        from openai import AsyncOpenAI
+
+        values = env()
+        api_key = values.get("EVAL_OPENAI_API_KEY") or values.get("LLM_API_KEY")
+        self.model = values.get("EVAL_OPENAI_MODEL") or values.get("LLM_MODEL") or ""
+        if not api_key or not self.model:
+            raise SystemExit("LLM_API_KEY / LLM_MODEL (or EVAL_OPENAI_*) not set")
+        base = values.get("EVAL_OPENAI_BASE_URL") or values.get("LLM_BASE_URL") or None
+        self._client = AsyncOpenAI(api_key=api_key, base_url=base, timeout=60, max_retries=2)
+
+    async def score(self, name: str, description: str | None) -> Call:
+        from openai import OpenAIError
+
+        started = time.perf_counter()
+        try:
+            response = await self._client.chat.completions.create(
+                model=self.model,
+                messages=[
+                    {"role": "system", "content": _SYSTEM_PROMPT},
+                    {
+                        "role": "user",
+                        "content": f"Name: {name}\nDescription: {description or '(none)'}",
+                    },
+                ],
+                response_format=_RESPONSE_FORMAT,
+            )
+        except OpenAIError as exc:
+            return Call(
+                None, f"{type(exc).__name__}: {exc}", time.perf_counter() - started, None, None
+            )
+        latency = time.perf_counter() - started
+        usage = response.usage
+        tokens_in = usage.prompt_tokens if usage else None
+        tokens_out = usage.completion_tokens if usage else None
+        content = response.choices[0].message.content if response.choices else None
+        try:
+            raw = json.loads(content or "")
+            if not isinstance(raw, dict):
+                raise ValueError("JSON is not an object")
+            return Call(raw, None, latency, tokens_in, tokens_out)
+        except ValueError as exc:
+            return Call(None, f"invalid output: {exc}", latency, tokens_in, tokens_out)
+
+
+def _price() -> tuple[float, float] | None:
+    values = env()
+    p_in, p_out = values.get("EVAL_OPENAI_PRICE_IN"), values.get("EVAL_OPENAI_PRICE_OUT")
+    return (float(p_in), float(p_out)) if p_in and p_out else None
+
+
 # ---------------------------------------------------------------- run
 
 
@@ -78,17 +148,17 @@ def _done() -> set[tuple[str, str, int, int]]:
     return done
 
 
-async def run(repeats: int, concurrency: int, only: list[str] | None) -> None:
+async def run(repeats: int, concurrency: int) -> None:
     sample = read_json(SAMPLE_PATH)
-    providers = available()
+    scorer = Scorer()
     done = _done()
     RUNS_PATH.parent.mkdir(parents=True, exist_ok=True)
     semaphore = asyncio.Semaphore(concurrency)
     lock = asyncio.Lock()
 
-    async def one(provider, dish, repeat) -> None:
+    async def one(dish, repeat) -> None:
         async with semaphore:
-            call = await provider.score(dish["name"], dish["description"])
+            call = await scorer.score(dish["name"], dish["description"])
         valid_error = None
         if call.scores is not None:
             try:
@@ -96,8 +166,8 @@ async def run(repeats: int, concurrency: int, only: list[str] | None) -> None:
             except OntologyError as exc:
                 valid_error = str(exc)
         row = {
-            "provider": provider.key,
-            "model": provider.model,
+            "provider": "openai",
+            "model": scorer.model,
             "dish_id": dish["dish_id"],
             "repeat": repeat,
             "scores": call.scores,
@@ -110,20 +180,14 @@ async def run(repeats: int, concurrency: int, only: list[str] | None) -> None:
             with RUNS_PATH.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
-    for key, provider in providers.items():
-        if only and key not in only:
-            continue
-        if isinstance(provider, str):
-            print(f"skip {key}: {provider}")
-            continue
-        todo = [
-            (dish, r)
-            for dish in sample
-            for r in range(repeats)
-            if (key, provider.model, dish["dish_id"], r) not in done
-        ]
-        print(f"{key} ({provider.model}): {len(todo)} calls")
-        await asyncio.gather(*(one(provider, dish, r) for dish, r in todo))
+    todo = [
+        (dish, r)
+        for dish in sample
+        for r in range(repeats)
+        if ("openai", scorer.model, dish["dish_id"], r) not in done
+    ]
+    print(f"{scorer.model}: {len(todo)} calls")
+    await asyncio.gather(*(one(dish, r) for dish, r in todo))
 
 
 # ---------------------------------------------------------------- metrics
@@ -246,122 +310,70 @@ def _read_gold(sample_ids: set[int]) -> tuple[dict[int, np.ndarray], dict[str, A
     }
 
 
-def _downstream(consensus: dict[str, dict[int, np.ndarray]], gold: dict[int, np.ndarray]):
-    """How much the ranking changes with the vector source: 500 synthetic tastes (the mean of 3
-    sample dishes of the reference), ranked by cosine over the sample. Overlap@10 between
-    sources, and with gold vectors as the reference when they exist."""
-    rng = np.random.default_rng(7)
-    keys = sorted(consensus)
-    reference = gold or consensus.get("openai") or next(iter(consensus.values()))
-    ids = sorted(set.intersection(*(set(c) for c in consensus.values()), set(reference)))
-    if len(ids) < 20:
-        return {}
-    ref = np.array([reference[i] for i in ids])
-    tastes = np.array([ref[rng.choice(len(ids), 3, replace=False)].mean(0) for _ in range(500)])
-
-    def top10(matrix: np.ndarray) -> np.ndarray:
-        norm = matrix / np.linalg.norm(matrix, axis=1, keepdims=True)
-        t = tastes / np.linalg.norm(tastes, axis=1, keepdims=True)
-        return np.argsort(-(t @ norm.T), axis=1)[:, :10]
-
-    tops = {k: top10(np.array([consensus[k][i] for i in ids])) for k in keys}
-    if gold:
-        tops["gold"] = top10(ref)
-    out = {}
-    for a, b in itertools.combinations(sorted(tops), 2):
-        overlap = np.mean(
-            [len(set(x) & set(y)) / 10 for x, y in zip(tops[a], tops[b], strict=True)]
-        )
-        out[f"{a}~{b}"] = float(overlap)
-    return {"n_dishes": len(ids), "reference": "gold" if gold else "openai", "overlap_at_10": out}
-
-
 def metrics() -> dict[str, Any]:
     sample = read_json(SAMPLE_PATH)
     sample_ids = {d["dish_id"] for d in sample}
     production = {d["dish_id"]: np.array(d["production_vector"]) for d in sample}
-    rows = [json.loads(line) for line in RUNS_PATH.read_text("utf-8").splitlines()]
-    by_provider: dict[str, list[dict]] = defaultdict(list)
-    for row in rows:
-        if row["dish_id"] in sample_ids:
-            by_provider[row["provider"]].append(row)
-
+    model = sample[0]["production_model"]
+    items = [
+        row
+        for row in (json.loads(line) for line in RUNS_PATH.read_text("utf-8").splitlines())
+        if row["dish_id"] in sample_ids and row["model"] == model
+    ]
+    if not items:
+        raise SystemExit(f"no run of {model} in {RUNS_PATH}")
     gold, gold_info = _read_gold(sample_ids)
-    providers_out: dict[str, Any] = {}
-    consensus: dict[str, dict[int, np.ndarray]] = {}
-    configured = available()
-    for key, items in sorted(by_provider.items()):
-        provider = configured.get(key)
-        price = None if isinstance(provider, str) or provider is None else provider.price
-        ok = [r for r in items if r["error"] is None]
-        vectors: dict[int, list[np.ndarray]] = defaultdict(list)
-        for r in ok:
-            vectors[r["dish_id"]].append(np.array(vector_from_scores(r["scores"])))
-        consensus[key] = {i: np.mean(v, axis=0) for i, v in vectors.items()}
+    price = _price()
+    ok = [r for r in items if r["error"] is None]
+    vectors: dict[int, list[np.ndarray]] = defaultdict(list)
+    for r in ok:
+        vectors[r["dish_id"]].append(np.array(vector_from_scores(r["scores"])))
+    consensus = {i: np.mean(v, axis=0) for i, v in vectors.items()}
 
-        repeated = [np.array(v) for v in vectors.values() if len(v) >= 2]
-        stds = np.array([v.std(axis=0) for v in repeated]) if repeated else np.zeros((0, 12))
-        pair_cos = [_cos(a, b) for v in repeated for a, b in itertools.combinations(v, 2)]
-        identical = [all(np.array_equal(v[0], x) for x in v[1:]) for v in repeated]
-        latency = np.array([r["latency_s"] for r in ok]) if ok else np.array([np.nan])
-        t_in = [r["input_tokens"] for r in ok if r["input_tokens"] is not None]
-        t_out = [r["output_tokens"] for r in ok if r["output_tokens"] is not None]
-        cost = None
-        if price and t_in and t_out:
-            cost = (np.mean(t_in) * price[0] + np.mean(t_out) * price[1]) / 1e6
-        errors: dict[str, int] = defaultdict(int)
-        for r in items:
-            if r["error"]:
-                errors[r["error"].split(":")[0][:60]] += 1
-
-        first_repeat = {
-            i: np.array(vector_from_scores(r["scores"]))
-            for r in ok
-            if r["repeat"] == 0
-            for i in [r["dish_id"]]
-        }
-        providers_out[key] = {
-            "model": items[0]["model"],
-            "calls": len(items),
-            "failures": len(items) - len(ok),
-            "failure_rate": (len(items) - len(ok)) / len(items),
-            "errors": dict(errors),
-            "dishes_scored": len(vectors),
-            "latency_p50_s": float(np.nanpercentile(latency, 50)),
-            "latency_p95_s": float(np.nanpercentile(latency, 95)),
-            "mean_input_tokens": float(np.mean(t_in)) if t_in else None,
-            "mean_output_tokens": float(np.mean(t_out)) if t_out else None,
-            "price_per_1m": price,
-            "cost_per_dish_usd": cost,
-            "cost_per_1000_dishes_usd": None if cost is None else cost * 1000,
-            "stability": {
-                "dishes_with_repeats": len(repeated),
-                "mean_std": float(stds.mean()) if len(stds) else None,
-                "per_dim_std": dict(zip(DIMENSIONS, stds.mean(0).tolist(), strict=True))
-                if len(stds)
-                else {},
-                "identical_vector_rate": float(np.mean(identical)) if identical else None,
-                "mean_pairwise_cosine": float(np.nanmean(pair_cos)) if pair_cos else None,
-            },
-            "vs_production": _vector_metrics(first_repeat, production),
-            "vs_gold": _vector_metrics(consensus[key], gold) if gold else None,
-            "keyword_checks": _keyword_checks(sample, consensus[key]),
-        }
-
-    pairwise = {
-        f"{a}~{b}": _vector_metrics(consensus[a], consensus[b])
-        for a, b in itertools.combinations(sorted(consensus), 2)
+    repeated = [np.array(v) for v in vectors.values() if len(v) >= 2]
+    stds = np.array([v.std(axis=0) for v in repeated]) if repeated else np.zeros((0, 12))
+    pair_cos = [_cos(a, b) for v in repeated for a, b in itertools.combinations(v, 2)]
+    identical = [all(np.array_equal(v[0], x) for x in v[1:]) for v in repeated]
+    latency = np.array([r["latency_s"] for r in ok]) if ok else np.array([np.nan])
+    t_in = [r["input_tokens"] for r in ok if r["input_tokens"] is not None]
+    t_out = [r["output_tokens"] for r in ok if r["output_tokens"] is not None]
+    cost = None
+    if price and t_in and t_out:
+        cost = (np.mean(t_in) * price[0] + np.mean(t_out) * price[1]) / 1e6
+    errors: dict[str, int] = defaultdict(int)
+    for r in items:
+        if r["error"]:
+            errors[r["error"].split(":")[0][:60]] += 1
+    first_repeat = {
+        r["dish_id"]: np.array(vector_from_scores(r["scores"])) for r in ok if r["repeat"] == 0
     }
     result = {
+        "model": model,
         "sample_size": len(sample),
-        "production_model": sample[0]["production_model"],
-        "providers": providers_out,
-        "not_run": {
-            k: v for k, v in configured.items() if isinstance(v, str) and k not in providers_out
+        "repeats": max(r["repeat"] for r in items) + 1,
+        "calls": len(items),
+        "failures": len(items) - len(ok),
+        "failure_rate": (len(items) - len(ok)) / len(items),
+        "errors": dict(errors),
+        "dishes_scored": len(vectors),
+        "latency_p50_s": float(np.nanpercentile(latency, 50)),
+        "latency_p95_s": float(np.nanpercentile(latency, 95)),
+        "mean_input_tokens": float(np.mean(t_in)) if t_in else None,
+        "mean_output_tokens": float(np.mean(t_out)) if t_out else None,
+        "cost_per_1000_dishes_usd": None if cost is None else cost * 1000,
+        "stability": {
+            "dishes_with_repeats": len(repeated),
+            "mean_std": float(stds.mean()) if len(stds) else None,
+            "per_dim_std": dict(zip(DIMENSIONS, stds.mean(0).tolist(), strict=True))
+            if len(stds)
+            else {},
+            "identical_vector_rate": float(np.mean(identical)) if identical else None,
+            "mean_pairwise_cosine": float(np.nanmean(pair_cos)) if pair_cos else None,
         },
-        "pairwise": pairwise,
+        "vs_production": _vector_metrics(first_repeat, production),
+        "vs_gold": _vector_metrics(consensus, gold) if gold else None,
+        "keyword_checks": _keyword_checks(sample, consensus),
         "gold": gold_info,
-        "downstream": _downstream(consensus, gold) if consensus else {},
     }
     write_json(METRICS_PATH, result)
     return result
@@ -376,27 +388,23 @@ def main() -> None:
     p = sub.add_parser("run")
     p.add_argument("--repeats", type=int, default=3)
     p.add_argument("--concurrency", type=int, default=6)
-    p.add_argument("--providers", help="comma-separated subset: openai,gemini,claude")
     sub.add_parser("metrics")
     args = parser.parse_args()
     if args.cmd == "sample":
         asyncio.run(make_sample(args.size))
     elif args.cmd == "run":
-        only = args.providers.split(",") if args.providers else None
-        asyncio.run(run(args.repeats, args.concurrency, only))
+        asyncio.run(run(args.repeats, args.concurrency))
     else:
         out = metrics()
-        for key, value in out["providers"].items():
-            print(
-                key,
-                value["model"],
-                "fail",
-                value["failure_rate"],
-                "std",
-                value["stability"]["mean_std"],
-                "vs prod MAE",
-                value["vs_production"].get("mae"),
-            )
+        print(
+            out["model"],
+            "fail",
+            out["failure_rate"],
+            "std",
+            out["stability"]["mean_std"],
+            "vs prod MAE",
+            out["vs_production"].get("mae"),
+        )
 
 
 if __name__ == "__main__":

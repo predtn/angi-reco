@@ -20,7 +20,6 @@ ROOT = Path(__file__).resolve().parent
 PROJECT_ROOT = ROOT.parent
 DATA_DIR = ROOT / "data"
 RESULTS_DIR = ROOT / "results"
-FIGURES_DIR = RESULTS_DIR / "figures"
 
 
 def env() -> dict[str, str]:
