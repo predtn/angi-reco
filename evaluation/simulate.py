@@ -26,6 +26,12 @@ concentration over all users, novelty (share of the top 10 never shown to that u
 between the user vector and p_u, the overall like rate p₀ and the share of user vectors with a
 dimension outside [0, 1].
 
+The baselines, the A/B/C ablation, the one-at-a-time sweeps and the world sensitivity are run
+around config 6, the Design Ver2.0 formulas whose similarity is the one of this world (config 7 is
+compared with it separately, below). New dishes: in a second world 5% of the dishes are hidden
+until session 5 and then enter the candidate sets without votes; how often does each version show
+them, against their share of the candidates?
+
 The config_versions of Design Ver2.0 (5, 6, 7) run next to config 4, the version of the Ver1.1
 report, with the formula options of app.services.scoring (additive mix, Wilson with virtual votes,
 user vector from the mean dish clipped to [0, 1], cosine around the mean dish). For each, after the
@@ -91,29 +97,34 @@ CONFIG_6 = replace(
 CONFIG_7 = replace(CONFIG_6, name="config 7", norm="centered")
 VERSIONS = [CONFIG_4, CONFIG_5, CONFIG_6, CONFIG_7]
 TRUTHS = ("cosine", "centered", "euclid")
+# Ablation of config 6: (A) community only, (B) + Personalized, (C) + UCB = config 6.
+ABLATION_A = replace(CONFIG_6, name="(A) Wilson with virtual votes only", k_prime=1e12)
+ABLATION_B = replace(CONFIG_6, name="(B) A + Personalized (γ = 0)", gamma=0.0)
+ABLATION_C = replace(CONFIG_6, name="(C) B + UCB γ = 0.05 = config 6")
+NEW_SHARE = 0.05
+NEW_RELEASE = 5
 
 
 def policies() -> tuple[list[Policy], dict[str, list[Policy]]]:
+    """Baselines and ablation (the reference is C = config 6), then the sweeps around config 6."""
     baselines = [
         Policy("Random", kind="random"),
         Policy("Backend order (restaurant rating)", kind="rating"),
-        Policy("(A) Wilson only", k_prime=1e12),
-        replace(CONFIG_1, name="(B) Wilson + Personalized = config 1"),
-        replace(CONFIG_1, name="(C) B + UCB γ = 0.1 = config 2", gamma=0.1),
+        ABLATION_A,
+        ABLATION_B,
+        ABLATION_C,
+        CONFIG_7,
         Policy("Oracle (true taste)", kind="oracle"),
     ]
+    c6 = CONFIG_6
     sweeps = {
-        "beta_u": [replace(CONFIG_1, name=f"β_u = {v}", beta_u=v) for v in (0.01, 0.03, 0.05, 0.1)],
-        "beta_s": [replace(CONFIG_1, name=f"β_s = {v}", beta_s=v) for v in (0.01, 0.03, 0.05, 0.1)],
-        "k": [replace(CONFIG_1, name=f"k = {v}", k=v) for v in (1, 2, 3, 5, 10)],
-        "k_prime": [replace(CONFIG_1, name=f"k' = {v}", k_prime=v) for v in (3, 5, 10)],
-        "z": [replace(CONFIG_1, name=f"z = {v}", z=v) for v in (1.64, 1.96, 2.58)],
-        "gamma": [replace(CONFIG_1, name=f"γ = {v}", gamma=v) for v in (0, 0.05, 0.1, 0.2, 0.3)],
-        "explicit_norm": [
-            replace(CONFIG_1, name="MinMax_Cosine (current)"),
-            replace(CONFIG_1, name="Shift (cos + 1) / 2", norm="shift"),
-            replace(CONFIG_1, name="Raw cosine", norm="raw"),
-        ],
+        "beta_u": [replace(c6, name=f"β_u = {v}", beta_u=v) for v in (0.03, 0.05, 0.1, 0.2)],
+        "beta_s": [replace(c6, name=f"β_s = {v}", beta_s=v) for v in (0.3, 1, 3)],
+        "k": [replace(c6, name=f"k = {v}", k=v) for v in (1, 3, 5)],
+        "k_prime": [replace(c6, name=f"k' = {v}", k_prime=v) for v in (1, 3, 5, 10)],
+        "z": [replace(c6, name=f"z = {v}", z=v) for v in (1.64, 1.96, 2.58)],
+        "prior_strength": [replace(c6, name=f"a = {v}", prior_strength=v) for v in (1, 4, 10)],
+        "gamma": [replace(c6, name=f"γ = {v}", gamma=v) for v in (0, 0.05, 0.1, 0.2)],
     }
     return baselines, sweeps
 
@@ -134,6 +145,7 @@ class World:
     relevant: np.ndarray  # (U, C) bool: top 20% of the eval set by P(like)
     order_seed: int
     center: np.ndarray  # (12,) μ, the mean dish vector
+    new: np.ndarray | None = None  # (D,) bool: dishes hidden until session NEW_RELEASE
 
 
 def _rating_order(ids: np.ndarray, rating: np.ndarray) -> np.ndarray:
@@ -147,9 +159,11 @@ def make_world(
     seed: int,
     quality_weight: float = 0.5,
     truth: str = "cosine",
+    new_share: float = 0.0,
 ) -> World:
     """`truth`: the similarity behind P(like): "cosine" (the report's world), "centered" (cosine
-    around the mean dish) or "euclid" (minus the Euclidean distance)."""
+    around the mean dish) or "euclid" (minus the Euclidean distance). `new_share`: share of the
+    dishes that stay out of the candidate sets before session NEW_RELEASE (new dishes)."""
     rng = np.random.default_rng(seed)
     d_count = len(dishes)
     quality = rng.normal(0, 1, d_count)
@@ -184,10 +198,13 @@ def make_world(
         else:
             survey_vec.append(None)
 
+    new = rng.random(d_count) < new_share if new_share else None
+    old_ids = np.arange(d_count) if new is None else np.where(~new)[0]
     session_sets = np.empty((sessions, users, N_CANDIDATES), dtype=int)
     for t in range(sessions):
+        pool = old_ids if t < NEW_RELEASE else np.arange(d_count)
         for u in range(users):
-            ids = rng.choice(d_count, N_CANDIDATES, replace=False)
+            ids = rng.choice(pool, N_CANDIDATES, replace=False)
             session_sets[t, u] = _rating_order(ids, rating)
     eval_sets = np.empty((users, N_CANDIDATES), dtype=int)
     relevant = np.zeros((users, N_CANDIDATES), dtype=bool)
@@ -208,6 +225,7 @@ def make_world(
         relevant,
         seed + 1000,
         center,
+        new,
     )
 
 
@@ -355,7 +373,7 @@ def apply_feedback(world: World, state: State, policy: Policy, u: int, d: int, w
 def evaluate(world: World, state: State, policy: Policy, rng: np.random.Generator) -> dict:
     users = world.p_like.shape[0]
     discounts = 1 / np.log2(np.arange(2, TOP_K + 2))
-    ndcg, prec, like_rate, novelty, appearances = [], [], [], [], []
+    ndcg, prec, like_rate, novelty, liked, appearances = [], [], [], [], [], []
     for u in range(users):
         cand = world.eval_sets[u]
         top = top_k(world, state, policy, u, cand, rng)
@@ -366,6 +384,7 @@ def evaluate(world: World, state: State, policy: Policy, rng: np.random.Generato
         prec.append(float(np.mean([rel[d] for d in top.tolist()])))
         like_rate.append(float(gains.mean()))
         novelty.append(float(np.mean(state.shown[u, top] == 0)))
+        liked.append(float(np.mean(state.vote[u, top] == 1)))
         appearances.extend(top.tolist())
     surveyed = world.survey_m > 0
     ndcg_arr = np.array(ndcg)
@@ -388,6 +407,7 @@ def evaluate(world: World, state: State, policy: Policy, rng: np.random.Generato
         "coverage@10": float((counts > 0).sum() / len(world.dishes)),
         "top_concentration": float(counts.max() / users),
         "novelty@10": float(np.mean(novelty)),
+        "liked_share@10": float(np.mean(liked)),
         "convergence_cos": float(np.mean(convergence)) if convergence else float("nan"),
         "p0": prior_rate(state),
         "vectors_out_of_range": float(
@@ -404,9 +424,15 @@ def run_policy(world: World, policy: Policy, sessions: int) -> dict[str, Any]:
     users = world.p_like.shape[0]
     curve = {0: evaluate(world, state, policy, rng)}
     likes = feedbacks = 0
+    new_in_cand = new_in_top = cand_count = top_count = 0
     for t in range(sessions):
         for u in rng.permutation(users):
             top = top_k(world, state, policy, u, world.sessions[t, u], rng)
+            if world.new is not None and t >= NEW_RELEASE:
+                new_in_cand += int(world.new[world.sessions[t, u]].sum())
+                new_in_top += int(world.new[top].sum())
+                cand_count += N_CANDIDATES
+                top_count += len(top)
             state.shown[u, top] += 1
             state.n_total[u] += len(top)
             for d in top:
@@ -419,6 +445,11 @@ def run_policy(world: World, policy: Policy, sessions: int) -> dict[str, Any]:
             curve[t + 1] = evaluate(world, state, policy, rng)
     curve[sessions]["online_like_rate"] = likes / feedbacks if feedbacks else float("nan")
     curve[sessions]["feedback_per_user"] = feedbacks / users
+    if world.new is not None and new_in_cand:
+        # 1 = a new dish reaches the top 10 as often as an average candidate; 0 = never.
+        curve[sessions]["new_exposure"] = (new_in_top / top_count) / (new_in_cand / cand_count)
+        votes = state.likes[world.new].sum() + state.dislikes[world.new].sum()
+        curve[sessions]["new_votes_per_dish"] = float(votes / world.new.sum())
     return {"curve": curve, "state": state}
 
 
@@ -481,11 +512,11 @@ def first_feedback(world: World, state: State, policy: Policy, seed: int) -> dic
 
 
 def conversation_floor(world: World, mature: State, seed: int) -> dict[str, float]:
-    """Configs 3/4: a request with a conversation vector uses max(m, m_min) in Δ.
+    """conversation_m_min (configs 3-7): a request with a conversation vector uses max(m, m_min).
 
     New users (no survey, no feedback) state their taste in the Agent conversation: the vector is
-    p_u plus noise. Wilson is that of a mature system (after the config 1 run). NDCG@10 of that one
-    request on the user's eval set, for each floor."""
+    p_u plus noise. Wilson is that of a mature system (after the config 6 run). NDCG@10 of that one
+    request on the user's eval set, for each floor, ranked with config 6."""
     rng = np.random.default_rng(seed + 77)
     users = world.p_like.shape[0]
     discounts = 1 / np.log2(np.arange(2, TOP_K + 2))
@@ -498,7 +529,7 @@ def conversation_floor(world: World, mature: State, seed: int) -> dict[str, floa
         for u in range(users):
             cand = world.eval_sets[u]
             top = top_k(
-                world, fresh, CONFIG_1, u, cand, rng, vector=stated[u], m=float(max(0, floor))
+                world, fresh, CONFIG_6, u, cand, rng, vector=stated[u], m=float(max(0, floor))
             )
             ideal = np.sort(world.p_like[u, cand])[::-1][:TOP_K]
             scores.append(float(world.p_like[u, top] @ discounts / (ideal @ discounts)))
@@ -589,17 +620,16 @@ def _self_check(dishes: np.ndarray, policy: Policy) -> None:
 def sensitivity(dishes: np.ndarray, seeds: int, sessions: int) -> None:
     """Do the conclusions depend on the simulated world? Two assumptions matter most: how much of
     a like comes from the dish's shared quality (quality_weight; 0 = taste only) and how many users
-    feed Wilson (30 = a small pilot, 300 = the main run). Paired ΔNDCG / ΔCoverage vs config 1."""
-    baselines, _ = policies()
+    feed Wilson (30 = a small pilot, 300 = the main run). Paired ΔNDCG / ΔCoverage vs config 6."""
     chosen = [
-        baselines[1],
-        baselines[2],
-        baselines[3],
-        baselines[4],
-        replace(CONFIG_1, name="k' = 10", k_prime=10),
-        replace(CONFIG_1, name="Shift (cos + 1) / 2", norm="shift"),
+        Policy("Backend order (restaurant rating)", kind="rating"),
+        ABLATION_A,
+        ABLATION_B,
+        ABLATION_C,
+        replace(CONFIG_6, name="k' = 10", k_prime=10),
+        CONFIG_7,
     ]
-    reference = baselines[3].name
+    reference = ABLATION_C.name
     out: dict[str, Any] = {
         "policies": [p.name for p in chosen],
         "reference": reference,
@@ -673,7 +703,9 @@ def main() -> None:
     self_check(dishes)
     baselines, sweeps = policies()
     every = baselines + [p for group in sweeps.values() for p in group] + VERSIONS
-    unique = {p.name: p for p in every}
+    unique: dict[str, Policy] = {}
+    for p in every:  # config 6 = ablation C: one run under the version's name
+        unique.setdefault(CONFIG_6.name if p == ABLATION_C else p.name, p)
 
     started = time.perf_counter()
     raw: dict[str, list[dict]] = {name: [] for name in unique}
@@ -684,11 +716,19 @@ def main() -> None:
         for name, policy in unique.items():
             result = run_policy(world, policy, sessions)
             raw[name].append(result["curve"])
-            if policy == baselines[3]:
+            if policy == ABLATION_C:
                 floors.append(conversation_floor(world, result["state"], seed))
             if name in first:
                 first[name].append(first_feedback(world, result["state"], policy, seed))
         print(f"seed {seed + 1}/{args.seeds} done ({time.perf_counter() - started:.0f}s)")
+
+    # New dishes (module docstring): the versions in a world where 5% of the dishes come late.
+    new_runs: dict[str, list[dict]] = {p.name: [] for p in VERSIONS}
+    for seed in range(args.seeds):
+        world = make_world(dishes, args.users, sessions, seed, new_share=NEW_SHARE)
+        for policy in VERSIONS:
+            new_runs[policy.name].append(run_policy(world, policy, sessions)["curve"][sessions])
+    print(f"new dishes done ({time.perf_counter() - started:.0f}s)")
 
     # Config 7 against config 6 when the true taste is another similarity (module docstring).
     truth_runs: dict[str, dict[str, list[dict]]] = {}
@@ -702,8 +742,10 @@ def main() -> None:
                 )
         print(f"truth {truth} done ({time.perf_counter() - started:.0f}s)")
 
-    # Paired with config 1 on the same worlds: the spread between worlds cancels out.
-    reference = baselines[3].name
+    # Ablation C is config 6: one run under both names.
+    raw[ABLATION_C.name] = raw[CONFIG_6.name]
+    # Paired with config 6 on the same worlds: the spread between worlds cancels out.
+    reference = ABLATION_C.name
     final_cp = sessions
     paired = {}
     for name, curves in raw.items():
@@ -721,8 +763,41 @@ def main() -> None:
                 "coverage@10",
                 "novelty@10",
                 "top_concentration",
+                "liked_share@10",
             )
         }
+
+    def paired_final(a: str, b: str, metric: str) -> list[float]:
+        return mean_ci(
+            [x[final_cp][metric] - y[final_cp][metric] for x, y in zip(raw[a], raw[b], strict=True)]
+        )
+
+    ablation = {
+        "A - B": {
+            m: paired_final(ABLATION_A.name, ABLATION_B.name, m) for m in ("ndcg@10", "coverage@10")
+        },
+        "C - B": {
+            m: paired_final(ABLATION_C.name, ABLATION_B.name, m)
+            for m in ("ndcg@10", "coverage@10", "novelty@10")
+        },
+    }
+    new_dishes = {
+        name: {
+            "new_exposure": mean_ci([r["new_exposure"] for r in runs]),
+            "new_votes_per_dish": mean_ci([r["new_votes_per_dish"] for r in runs]),
+            "ndcg@10": mean_ci([r["ndcg@10"] for r in runs]),
+        }
+        for name, runs in new_runs.items()
+    }
+    new_dishes_paired_vs_config_4 = {
+        name: mean_ci(
+            [
+                a["new_exposure"] - b["new_exposure"]
+                for a, b in zip(runs, new_runs[CONFIG_4.name], strict=True)
+            ]
+        )
+        for name, runs in new_runs.items()
+    }
     version_metrics = (
         "ndcg@10",
         "ndcg@10_survey",
@@ -772,7 +847,11 @@ def main() -> None:
             for name, runs in first.items()
         },
         "truth_check": truth_check,
-        "paired_vs_config_1": paired,
+        "ablation": ablation,
+        "new_dishes": new_dishes,
+        "new_dishes_paired_vs_config_4": new_dishes_paired_vs_config_4,
+        "new_dishes_settings": {"share": NEW_SHARE, "release_session": NEW_RELEASE},
+        "paired_vs_reference": paired,
         "reference": reference,
         "settings": {
             "seeds": args.seeds,
@@ -802,6 +881,8 @@ def main() -> None:
             f" cov {r['coverage@10'][0]:.3f} nov {r['novelty@10'][0]:.3f}"
         )
     print("conversation floor:", out["conversation_floor"])
+    print("ablation:", out["ablation"])
+    print("new dishes:", {k: v["new_exposure"] for k, v in out["new_dishes"].items()})
     for name in out["versions"]:
         d, f = out["paired_vs_config_4"][name], out["first_feedback"][name]
         print(
